@@ -2,6 +2,7 @@ import * as React from "react"
 import { motion, MotionConfig } from "motion/react"
 
 import { useTheme } from "@/components/theme-provider"
+import { TrackedNutrientsProvider } from "@/components/tracked-nutrients"
 import { Spinner } from "@/components/ui/spinner"
 import { YaffleLogo } from "@/components/ui/yaffle-logo"
 import { readBootMirror } from "@/data/boot-mirror"
@@ -136,44 +137,46 @@ export function App() {
   // Cost: returning to Main resets its transient view (the selected Day) —
   // acceptable for a Settings round-trip.
   return (
-    <MotionConfig reducedMotion="user">
-      {screen === "glossary" ? (
-        <motion.div
-          key="glossary"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={SPRING}
-        >
-          <GlossaryScreen onBack={() => setScreen(glossaryFrom.current)} />
-        </motion.div>
-      ) : screen === "stats" ? (
-        <motion.div
-          key="stats"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={SPRING}
-        >
-          <StatsScreen
-            onBack={() => setScreen("main")}
-            onOpenGlossary={() => openGlossary("stats")}
-          />
-        </motion.div>
-      ) : (
-        <motion.div
-          key="main"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={FADE_IN}
-        >
-          <PaywallProvider>
-            <MainScreen
-              onOpenGlossary={() => openGlossary("main")}
-              onOpenStats={() => setScreen("stats")}
+    <TrackedNutrientsProvider uid={uid}>
+      <MotionConfig reducedMotion="user">
+        {screen === "glossary" ? (
+          <motion.div
+            key="glossary"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={SPRING}
+          >
+            <GlossaryScreen onBack={() => setScreen(glossaryFrom.current)} />
+          </motion.div>
+        ) : screen === "stats" ? (
+          <motion.div
+            key="stats"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={SPRING}
+          >
+            <StatsScreen
+              onBack={() => setScreen("main")}
+              onOpenGlossary={() => openGlossary("stats")}
             />
-          </PaywallProvider>
-        </motion.div>
-      )}
-    </MotionConfig>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="main"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={FADE_IN}
+          >
+            <PaywallProvider>
+              <MainScreen
+                onOpenGlossary={() => openGlossary("main")}
+                onOpenStats={() => setScreen("stats")}
+              />
+            </PaywallProvider>
+          </motion.div>
+        )}
+      </MotionConfig>
+    </TrackedNutrientsProvider>
   )
 }
 

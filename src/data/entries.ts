@@ -19,23 +19,25 @@ import {
 
 import { commitInChunks } from "@/data/firestore-batch"
 import { localDay } from "@/lib/day"
+import {
+  NUTRIENT_FIELDS,
+  pickNutrients,
+  type NutrientAmounts,
+} from "@/lib/nutrients"
 import type { SnapshotMeta } from "@/lib/sync"
 
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack" | "unknown"
 export type EntrySource = "manual" | "history" | "ai"
 export type FlaggableField = "kcal" | "protein" | "fat" | "carbs"
 
-// Schema per ADR 0003 — one flat collection /users/{uid}/entries/{autoId}.
-export interface Entry {
+// Schema per ADR 0003, nutrients per ADR 0018 — one flat collection /users/{uid}/entries/{autoId}.
+export interface Entry extends NutrientAmounts {
   id: string
   /** The device-local Day this Entry counts toward, 'YYYY-MM-DD'. */
   date: string
   /** The user's text; AI never rewrites it. */
   label: string
   kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
   mealType: MealType
   source: EntrySource
   /** Values still unsure at commit; persists past commit. */
@@ -44,13 +46,10 @@ export interface Entry {
   updatedAt: Timestamp
 }
 
-/** The label, calories and optional macros shared by new and edited Entries. */
-export interface EntryNutrients {
+/** The label, calories and optional nutrients shared by new and edited Entries. */
+export interface EntryNutrients extends NutrientAmounts {
   label: string
   kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
 }
 
 export interface NewEntry extends EntryNutrients {
@@ -146,7 +145,7 @@ export function updateEntry(
   // it — the editor's Save persists the Flagged values still standing after
   // tap-to-accept (#53, amending ADR 0003) — and one that says nothing about
   // flags leaves them untouched.
-  for (const field of ["protein", "fat", "carbs"] as const) {
+  for (const field of NUTRIENT_FIELDS) {
     data[field] = edit[field] !== undefined ? edit[field] : deleteField()
   }
   if (edit.flagged !== undefined) {
@@ -326,11 +325,10 @@ function toDocData(entry: Entry): Record<string, unknown> {
 // — the shape a new write (addEntry) and a merge copy (toDocData) both need.
 function assignPresentMacros(
   data: Record<string, unknown>,
-  source: Pick<Entry, "protein" | "fat" | "carbs" | "flagged">,
+  source: NutrientAmounts & Pick<Entry, "flagged">,
 ): void {
-  for (const field of ["protein", "fat", "carbs", "flagged"] as const) {
-    if (source[field] !== undefined) data[field] = source[field]
-  }
+  Object.assign(data, pickNutrients(source))
+  if (source.flagged !== undefined) data.flagged = source.flagged
 }
 
 function entriesCollection(db: Firestore, uid: string) {

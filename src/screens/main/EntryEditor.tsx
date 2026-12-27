@@ -2,6 +2,7 @@ import * as React from "react"
 import { Check, Trash2, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 
+import { useTrackedNutrients } from "@/components/tracked-nutrients"
 import type { Entry, EntryEdit } from "@/data/entries"
 import { useI18n } from "@/lib/i18n/useI18n"
 import {
@@ -19,8 +20,7 @@ import {
   parseMacros,
   parseOptional,
 } from "./fields"
-import { MACROS } from "./macros"
-import { MacroInputPill } from "./MacroPills"
+import { MacroInputPill, MacroInputRow } from "./MacroPills"
 import {
   aiZoneStateOf,
   FLAGGED_OUTLINE,
@@ -56,6 +56,7 @@ export function EntryEditor({
   onDelete: () => void
 }) {
   const { t } = useI18n()
+  const tracked = useTrackedNutrients()
   const [label, setLabel] = React.useState(entry.label)
   const [kcal, setKcal] = React.useState(String(entry.kcal))
   const [macros, setMacros] = React.useState(() => macroInputsFrom(entry))
@@ -76,6 +77,7 @@ export function EntryEditor({
       const values = fillValuesFrom(food)
       if (fillable.has("kcal")) setKcal(values.kcal)
       setMacros((prev) => ({
+        ...prev,
         p: fillable.has("p") ? values.p : prev.p,
         f: fillable.has("f") ? values.f : prev.f,
         c: fillable.has("c") ? values.c : prev.c,
@@ -120,7 +122,9 @@ export function EntryEditor({
 
   // Nothing blank means nothing to fill: the ✨ hides rather than spend a
   // round trip writing nothing. Blanking a field is the re-estimate gesture.
-  const canFill = fillable.size > 0
+  // Only fields on screen count, or the ✨ would offer to fill nothing visible.
+  const canFill =
+    fillable.has("kcal") || tracked.some((m) => fillable.has(m.key))
   // The editor usually opens on a complete Entry, so a dimmed ✨ there would
   // just be a dead control. It shows only while a tap can fill something (or
   // while it spins); blanking a field brings it back. Offline still shows it.
@@ -144,9 +148,12 @@ export function EntryEditor({
 
   // Seeded flags with nothing else to show still get the flag-help line, so
   // a dashed outline opened weeks after its commit explains itself.
+  // A flag on a nutrient that isn't on screen stays on the Entry, unexplained.
   const zoneState: AiZoneState = (() => {
-    const state = aiZoneStateOf(ai, flags.size > 0)
-    return state.kind === "empty" && flags.size > 0
+    const anyFlagged =
+      flags.has("kcal") || tracked.some((m) => flags.has(m.key))
+    const state = aiZoneStateOf(ai, anyFlagged)
+    return state.kind === "empty" && anyFlagged
       ? { kind: "filled", interpretation: "", anyFlagged: true }
       : state
   })()
@@ -215,23 +222,25 @@ export function EntryEditor({
         </Squircle>
       </div>
       <div className="mt-2.5 flex items-center gap-2">
-        {MACROS.map((m) => (
-          <MacroInputPill
-            key={m.key}
-            macro={m}
-            className={
-              (flags.has(m.key) ? FLAGGED_OUTLINE : "") +
-              (ai.thinking && fillable.has(m.key) ? " animate-pulse" : "")
-            }
-            value={macros[m.key]}
-            onChange={(e) =>
-              setMacros((prev) => ({ ...prev, [m.key]: e.target.value }))
-            }
-            onKeyDown={onKeyDown}
-            onFocus={acceptFlag(m.key)}
-            aria-label={t.macros.grams(t.macros[m.field])}
-          />
-        ))}
+        <MacroInputRow>
+          {(m) => (
+            <MacroInputPill
+              key={m.key}
+              macro={m}
+              className={
+                (flags.has(m.key) ? FLAGGED_OUTLINE : "") +
+                (ai.thinking && fillable.has(m.key) ? " animate-pulse" : "")
+              }
+              value={macros[m.key]}
+              onChange={(e) =>
+                setMacros((prev) => ({ ...prev, [m.key]: e.target.value }))
+              }
+              onKeyDown={onKeyDown}
+              onFocus={acceptFlag(m.key)}
+              aria-label={t.macros.grams(t.macros[m.field])}
+            />
+          )}
+        </MacroInputRow>
       </div>
       <AiZone
         state={zoneState}

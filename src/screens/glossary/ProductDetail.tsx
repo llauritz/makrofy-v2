@@ -17,10 +17,15 @@ import { useI18n } from "@/lib/i18n/useI18n"
 import type { QuantityKind } from "@/lib/quantity"
 import type { Alias, Product, Reading } from "@/lib/suggestions"
 import { productRateLine } from "./rate"
-import { MACROS } from "@/screens/main/macros"
-import { MacroChips, MacroInputPill } from "@/screens/main/MacroPills"
+import {
+  MacroChips,
+  MacroInputPill,
+  MacroInputRow,
+} from "@/screens/main/MacroPills"
 import {
   EMPTY_MACROS,
+  macroInputsFrom,
+  parseMacros,
   parseOptional,
   type MacroInputs,
 } from "@/screens/main/fields"
@@ -304,8 +309,8 @@ function ReadingRow({
   )
 }
 
-// The compact kcal + P/F/C form a Reading edits through, mirroring the add
-// card's field grammar. Numbers are entered against the Product's basis.
+// The compact kcal + tracked nutrients form a Reading edits through, mirroring
+// the add card's field grammar. Numbers are entered against the Product's basis.
 function ReadingEditor({
   kind,
   initial,
@@ -321,13 +326,7 @@ function ReadingEditor({
   const basis = t.glossary.basis(kind)
   const [kcal, setKcal] = React.useState(initial ? String(initial.kcal) : "")
   const [macros, setMacros] = React.useState<MacroInputs>(() =>
-    initial
-      ? {
-          p: initial.protein !== undefined ? String(initial.protein) : "",
-          f: initial.fat !== undefined ? String(initial.fat) : "",
-          c: initial.carbs !== undefined ? String(initial.carbs) : "",
-        }
-      : EMPTY_MACROS
+    initial ? macroInputsFrom(initial) : EMPTY_MACROS
   )
 
   const canSave = parseOptional(kcal) !== undefined
@@ -337,9 +336,7 @@ function ReadingEditor({
     if (value === undefined) return
     onSave({
       kcal: value,
-      protein: parseOptional(macros.p),
-      fat: parseOptional(macros.f),
-      carbs: parseOptional(macros.c),
+      ...parseMacros(macros),
     })
   }
 
@@ -374,19 +371,21 @@ function ReadingEditor({
         </span>
       </div>
       <div className="mt-2 flex items-center gap-2">
-        {MACROS.map((m) => (
-          <MacroInputPill
-            key={m.key}
-            macro={m}
-            size="sm"
-            value={macros[m.key]}
-            onChange={(e) =>
-              setMacros((prev) => ({ ...prev, [m.key]: e.target.value }))
-            }
-            onKeyDown={onKeyDown}
-            aria-label={t.productDetail.gramsPer(t.macros[m.field], basis)}
-          />
-        ))}
+        <MacroInputRow>
+          {(m) => (
+            <MacroInputPill
+              key={m.key}
+              macro={m}
+              size="sm"
+              value={macros[m.key]}
+              onChange={(e) =>
+                setMacros((prev) => ({ ...prev, [m.key]: e.target.value }))
+              }
+              onKeyDown={onKeyDown}
+              aria-label={t.productDetail.gramsPer(t.macros[m.field], basis)}
+            />
+          )}
+        </MacroInputRow>
         <IconButton onClick={onCancel} label={t.common.cancel}>
           <X className="h-4 w-4" />
         </IconButton>

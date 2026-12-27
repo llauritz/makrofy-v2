@@ -6,6 +6,7 @@
 // which fields belong to which status — those tier rules are enforced here,
 // client-side. The Gemini call itself lives in src/lib/ai.ts.
 import type { EntryAiFill, FlaggableField } from "@/data/entries"
+import type { NutrientKey } from "@/lib/nutrients"
 
 /** The macro fields the model may mark as low-confidence (wire names). */
 export type AiUncertainField =
@@ -137,11 +138,12 @@ export function followUpPrompt(
 
 /**
  * The add-card fields a Flagged value can sit on: the kcal input plus the
- * three macro pills (their MACRO.key letters). Doubt about the portion —
+ * pills (their Macro.key letters). A fill only ever flags kcal and P/F/C; the
+ * other keys are in the type so any pill can ask. Doubt about the portion —
  * servingText, grams or calories — all lands on the kcal field, the headline
  * number that guess actually moves; each macro maps onto its own pill.
  */
-export type FormFlag = "kcal" | "p" | "f" | "c"
+export type FormFlag = "kcal" | NutrientKey
 
 const FLAG_BY_UNCERTAIN: Record<AiUncertainField, FormFlag> = {
   servingText: "kcal",

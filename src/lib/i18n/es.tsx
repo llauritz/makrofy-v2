@@ -145,6 +145,10 @@ export const es: Dictionary = {
     protein: "Proteínas",
     fat: "Grasas",
     carbs: "Carbohidratos",
+    fiber: "Fibra",
+    sugar: "Azúcares",
+    saturatedFat: "Grasas saturadas",
+    salt: "Sal",
     grams: (macro) => `Gramos de ${macro.toLowerCase()}`,
   },
 
@@ -162,6 +166,10 @@ export const es: Dictionary = {
     exportImport: "Exportar / importar",
     dailyGoal: "Objetivo diario",
     dailyGoalAria: "Objetivo diario de calorías",
+    nutrients: "Nutrientes registrados",
+    nutrientsCount: (chosen: string, max: string) => `${chosen} de ${max}`,
+    nutrientsNote:
+      "La IA te da proteínas, grasas y carbohidratos. Los demás los escribes tú.",
     theme: "Tema",
     themeSystem: "Sistema",
     themeLight: "Claro",
@@ -222,7 +230,7 @@ export const es: Dictionary = {
     importHint: "Restaurar",
     previewTitle: "Importar copia",
     previewBody:
-      "Restaura tu objetivo, la cobertura de días y el glosario de alimentos, y añade las entradas que aún no estén en tu registro.",
+      "Restaura tu objetivo, los nutrientes registrados, la cobertura de días y el glosario de alimentos, y añade las entradas que aún no estén en tu registro.",
     newEntries: (count: string) => `${count} entradas por añadir`,
     duplicatesSkipped: (count: string) =>
       `${count} ya en el registro — omitidas`,

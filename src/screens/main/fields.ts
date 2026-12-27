@@ -1,18 +1,36 @@
 import type { EntryNutrients, FlaggableField } from "@/data/entries"
 import type { KnownNutrients } from "@/lib/macro-fill"
-import { MACROS } from "./macros"
+import type { NutrientAmounts, NutrientKey } from "@/lib/nutrients"
+import { MACROS, NUTRIENTS, type Macro } from "./macros"
 
-// Shared form plumbing for the add card and the inline editor: the P/F/C text
-// inputs, keyed by MACRO.key, and how the raw strings become Entry numbers.
+// Shared form plumbing for the add card and the inline editor: the nutrient
+// text inputs, keyed by Macro.key, and how the raw strings become Entry
+// numbers. A form always holds every nutrient, tracked or not: the screen only
+// shows the tracked ones, and the rest pass through, so saving an edit never
+// deletes a value the user has stopped showing.
 
-/** The three macro text fields, keyed 'p' | 'f' | 'c' (MACRO.key). */
-export interface MacroInputs {
-  p: string
-  f: string
-  c: string
+/** The nutrient text fields, keyed by Macro.key. */
+export type MacroInputs = Record<NutrientKey, string>
+
+export const EMPTY_MACROS: MacroInputs = {
+  p: "",
+  f: "",
+  c: "",
+  fi: "",
+  su: "",
+  sf: "",
+  sa: "",
 }
 
-export const EMPTY_MACROS: MacroInputs = { p: "", f: "", c: "" }
+/** Blank every field that isn't in `keep`. */
+export function keepInputs(
+  inputs: MacroInputs,
+  keep: readonly Macro[]
+): MacroInputs {
+  const out = { ...EMPTY_MACROS }
+  for (const m of keep) out[m.key] = inputs[m.key]
+  return out
+}
 
 /**
  * The nutrients half of an Entry the form produces (the shared Entry shape),
@@ -21,20 +39,21 @@ export const EMPTY_MACROS: MacroInputs = { p: "", f: "", c: "" }
  */
 export type EntryDraft = EntryNutrients & { flagged?: FlaggableField[] }
 
-/** Blank → unset (an absent macro); non-numeric or negative is ignored. */
+/**
+ * Blank → unset (an absent macro); non-numeric or negative is ignored. A comma
+ * is a decimal separator: it is what many phone keypads offer ("0,8" g salt).
+ */
 export function parseOptional(raw: string): number | undefined {
-  const text = raw.trim()
+  const text = raw.trim().replace(",", ".")
   if (text === "") return undefined
   const n = Number(text)
   return Number.isFinite(n) && n >= 0 ? n : undefined
 }
 
-/** Map the macro inputs onto their Entry fields (p→protein, f→fat, c→carbs). */
-export function parseMacros(
-  inputs: MacroInputs
-): Pick<EntryDraft, "protein" | "fat" | "carbs"> {
-  const out: Pick<EntryDraft, "protein" | "fat" | "carbs"> = {}
-  for (const m of MACROS) out[m.field] = parseOptional(inputs[m.key])
+/** Map the inputs onto their Entry fields (p→protein, fi→fiber, …). */
+export function parseMacros(inputs: MacroInputs): NutrientAmounts {
+  const out: NutrientAmounts = {}
+  for (const m of NUTRIENTS) out[m.field] = parseOptional(inputs[m.key])
   return out
 }
 
@@ -42,10 +61,11 @@ export function parseMacros(
  * The values the form actually holds, as what an editor AI fill anchors to
  * and must not overwrite (#53). kcal 0 or blank reads as unknown (the
  * dashed-row rule); a typed 0-gram macro is a logged value and stays known.
+ * P/F/C only: an AI fill neither reads nor writes the other nutrients.
  */
 export function knownFromInputs(
   kcal: string,
-  macros: MacroInputs
+  macros: Pick<MacroInputs, "p" | "f" | "c">
 ): KnownNutrients {
   const known: KnownNutrients = {}
   const kcalValue = parseOptional(kcal)
@@ -57,12 +77,12 @@ export function knownFromInputs(
   return known
 }
 
-/** Seed the macro inputs from an existing Entry's grams. */
-export function macroInputsFrom(entry: {
-  protein?: number
-  fat?: number
-  carbs?: number
-}): MacroInputs {
-  const str = (n: number | undefined) => (n === undefined ? "" : String(n))
-  return { p: str(entry.protein), f: str(entry.fat), c: str(entry.carbs) }
+/** Seed the inputs from an existing Entry's grams. */
+export function macroInputsFrom(entry: NutrientAmounts): MacroInputs {
+  const out = { ...EMPTY_MACROS }
+  for (const m of NUTRIENTS) {
+    const amount = entry[m.field]
+    if (amount !== undefined) out[m.key] = String(amount)
+  }
+  return out
 }

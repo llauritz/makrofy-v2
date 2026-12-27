@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore"
 
 import { commitInChunks } from "@/data/firestore-batch"
+import { pickNutrients } from "@/lib/nutrients"
 import type { Alias, OverlayMap, ProductOverlay, Rate } from "@/lib/suggestions"
 
 // The Glossary's curation overlay (issue #40, ADR 0009). All of a Product's
@@ -238,13 +239,9 @@ function toDocData(overlay: ProductOverlay): Record<string, unknown> {
   return data
 }
 
-// Firestore rejects undefined fields; keep only the macros a Rate actually has.
+// Firestore rejects undefined fields; keep only the nutrients a Rate actually has.
 function cleanRate(rate: Rate): Rate {
-  const out: Rate = { kcal: rate.kcal }
-  if (rate.protein !== undefined) out.protein = rate.protein
-  if (rate.fat !== undefined) out.fat = rate.fat
-  if (rate.carbs !== undefined) out.carbs = rate.carbs
-  return out
+  return { kcal: rate.kcal, ...pickNutrients(rate) }
 }
 
 const cleanAlias = (alias: Alias): Alias => ({

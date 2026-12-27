@@ -5,6 +5,7 @@
 // React, no Firestore — so the ordering and the Rate maths stay testable
 // independent of the screen (tests/glossary.test.ts).
 
+import { mapNutrients, roundAmount, type NutrientAmounts } from "./nutrients"
 import {
   productMatchesWord,
   type Product,
@@ -29,11 +30,8 @@ const BASIS_FACTOR: Record<QuantityKind, number> = {
  * Suggestions do — kcal to the integer, macros to one decimal. The basis label
  * is localized at the render layer, not carried here.
  */
-export interface GlossaryRate {
+export interface GlossaryRate extends NutrientAmounts {
   kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
 }
 
 /**
@@ -44,15 +42,10 @@ export interface GlossaryRate {
  */
 export function displayRate(kind: QuantityKind, rate: Rate): GlossaryRate {
   const factor = BASIS_FACTOR[kind]
-  const macro = (n: number | undefined) =>
-    n === undefined ? undefined : Math.round(n * factor * 10) / 10
-  const display: GlossaryRate = {
+  return {
     kcal: Math.round(rate.kcal * factor),
+    ...mapNutrients(rate, (n, field) => roundAmount(n * factor, field)),
   }
-  if (rate.protein !== undefined) display.protein = macro(rate.protein)
-  if (rate.fat !== undefined) display.fat = macro(rate.fat)
-  if (rate.carbs !== undefined) display.carbs = macro(rate.carbs)
-  return display
 }
 
 /**
@@ -76,22 +69,16 @@ export function productRate(product: Product): GlossaryRate | null {
  * user typed, all against the Product's display basis (per 100 g / 100 ml /
  * piece). toRate converts it to the per-unit Rate the overlay stores.
  */
-export interface PerBasis {
+export interface PerBasis extends NutrientAmounts {
   kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
 }
 
 export function toRate(kind: QuantityKind, perBasis: PerBasis): Rate {
   const factor = BASIS_FACTOR[kind]
-  const down = (n: number | undefined) =>
-    n === undefined ? undefined : n / factor
-  const rate: Rate = { kcal: perBasis.kcal / factor }
-  if (perBasis.protein !== undefined) rate.protein = down(perBasis.protein)
-  if (perBasis.fat !== undefined) rate.fat = down(perBasis.fat)
-  if (perBasis.carbs !== undefined) rate.carbs = down(perBasis.carbs)
-  return rate
+  return {
+    kcal: perBasis.kcal / factor,
+    ...mapNutrients(perBasis, (n) => n / factor),
+  }
 }
 
 // Locale-agnostic alphabetical order, case-insensitive ("apple" before
