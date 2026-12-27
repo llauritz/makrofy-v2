@@ -151,4 +151,14 @@ describe("server-only collections outside /users", () => {
     await assertFails(setDoc(doc(db, "aiFailures/f2"), { uid: "alice" }))
     await assertFails(getDoc(doc(db, "aiHealth/w1")))
   })
+
+  it("keep the Claude connection's codes and grants server-only", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "claudeGrants/g1"), { uid: "alice" })
+    })
+    const db = env.authenticatedContext("alice").firestore()
+    await assertFails(getDoc(doc(db, "claudeGrants/g1")))
+    await assertFails(setDoc(doc(db, "claudeGrants/g2"), { uid: "alice" }))
+    await assertFails(setDoc(doc(db, "claudeCodes/c1"), { uid: "alice" }))
+  })
 })

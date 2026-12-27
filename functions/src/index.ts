@@ -1,12 +1,14 @@
 import { initializeApp } from "firebase-admin/app"
+import { getAuth } from "firebase-admin/auth"
 import { getFirestore, Timestamp } from "firebase-admin/firestore"
-import { defineSecret } from "firebase-functions/params"
+import { defineSecret, defineString } from "firebase-functions/params"
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https"
 import { onSchedule } from "firebase-functions/v2/scheduler"
 import { logger } from "firebase-functions/v2"
 
 import { classifyAiFailure, sanitizeReport } from "./ai-failure.js"
 import { ALERT_MESSAGE, runAiHealthCheck } from "./ai-health.js"
+import { allowList, createConnector } from "./claude/http.js"
 import { isEntitling, type PaddleSubscription } from "./entitlement.js"
 import {
   changeSubscriptionPrice,
@@ -35,7 +37,16 @@ const db = getFirestore()
 const PADDLE_WEBHOOK_SECRET = defineSecret("PADDLE_WEBHOOK_SECRET")
 const PADDLE_API_KEY = defineSecret("PADDLE_API_KEY")
 
+const CLAUDE_CONNECTOR_EMAILS = defineString("CLAUDE_CONNECTOR_EMAILS", {
+  label: "Who may connect Claude",
+  description:
+    "Google addresses that may connect Yaffle to Claude, separated by commas. * allows every user.",
+})
+
 const REGION = "us-central1"
+
+/** The live site; only an emulator run of the Claude connection changes it. */
+const SITE_URL = process.env.YAFFLE_URL ?? "https://yaffleapp.com"
 
 /**
  * An error as log fields. An Error's message and stack aren't enumerable, so
@@ -269,5 +280,45 @@ export const aiFillHealth = onSchedule(
     }
     if (summary.verdict === "quiet") logger.info("AI fill health", fields)
     else logger.error(ALERT_MESSAGE, fields)
+  }
+)
+
+/**
+ * Yaffle's Claude connection (ADR 0016): the read-only MCP server and the
+ * sign-in in front of it. Reached through yaffleapp.com (the rewrites in
+ * firebase.json), never by its own address. Setup: docs/runbooks/claude.md.
+ */
+export const claude = onRequest(
+  { region: REGION, maxInstances: 5 },
+  async (req, res) => {
+    const connector = createConnector({
+      db,
+      baseUrl: SITE_URL,
+      verifyIdToken: (token) => getAuth().verifyIdToken(token),
+      mayConnect: allowList(CLAUDE_CONNECTOR_EMAILS.value()),
+    })
+    try {
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(req.headers)) {
+        if (value !== undefined) headers.set(name, String(value))
+      }
+      const bodiless = req.method === "GET" || req.method === "HEAD"
+      const reply = await connector(
+        new Request(new URL(req.originalUrl, SITE_URL), {
+          method: req.method,
+          headers,
+          body: bodiless ? undefined : new Uint8Array(req.rawBody ?? []),
+        })
+      )
+      res.status(reply.status)
+      reply.headers.forEach((value, name) => res.setHeader(name, value))
+      res.send(Buffer.from(await reply.arrayBuffer()))
+    } catch (err) {
+      logger.error("Claude connection failed", {
+        path: req.path,
+        ...errorFields(err),
+      })
+      res.status(500).json({ error: "server_error" })
+    }
   }
 )

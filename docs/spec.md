@@ -121,6 +121,7 @@ Normative: [#58](https://github.com/llauritz/makrofy-v2/issues/58) map + ADR 001
 - **One server writer**: the `paddleWebhook` Cloud Function writes `/users/{uid}/settings/subscription`; rules let the owner read it, never write it.
 - **Billing switch**: dark until `paddle-config.ts` says `production`; `?paywall` turns it on for the tab to test the sandbox.
 - **Public pages** for Paddle's domain review: `/pricing`, `/terms`, `/privacy`, `/refunds` (static HTML in `public/`).
+- **Claude connection** (ADR 0016): `/claude` (consent page and list of connections, `claude.html`), `/mcp`, `/oauth/**` and `/.well-known/oauth-*` (the `claude` function, through Hosting rewrites). None of them is served by the service worker.
 
 ## Deploy & environments
 

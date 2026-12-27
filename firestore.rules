@@ -19,6 +19,8 @@ service cloud.firestore {
     }
     // Everything outside /users — the webhook's /paddleEvents log and
     // /paddleSubscriptions records, the AI fill /aiFailures reports and
-    // /aiHealth windows (ADR 0014) — is server-only: no rule matches, so every client request is refused.
+    // /aiHealth windows (ADR 0014), the Claude connection's /claudeCodes and
+    // /claudeGrants (ADR 0016) — is server-only: no rule matches, so every
+    // client request is refused.
   }
 }

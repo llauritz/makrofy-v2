@@ -44,9 +44,10 @@ export default defineConfig({
         // Offline navigations fall back to the cached shell, except Firebase's
         // reserved auth/init paths, which must reach the network, and the
         // static legal pages (public/*.html), which are their own documents —
-        // they are precached, so they still open offline.
+        // they are precached, so they still open offline. /claude and the
+        // paths of the Claude connection (ADR 0016) always go to the network.
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/__\//, /^\/(pricing|terms|privacy|refunds)(\.html)?$/],
+        navigateFallbackDenylist: [/^\/__\//, /^\/(pricing|terms|privacy|refunds)(\.html)?$/, /^\/(claude|mcp|oauth|\.well-known)(\.html)?([/?]|$)/],
         cleanupOutdatedCaches: true,
       },
     }),

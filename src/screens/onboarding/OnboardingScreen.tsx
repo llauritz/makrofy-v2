@@ -11,7 +11,7 @@ import {
 
 import { AiSparkle } from "@/components/AiSparkle"
 import { LegalLinks } from "@/components/LegalLinks"
-import { Spinner } from "@/components/ui/spinner"
+import { OutlineButton, PrimaryButton } from "@/components/ui/pill-button"
 import { Squircle } from "@/components/ui/squircle"
 import { DEFAULT_GOAL_KCAL } from "@/data/goal"
 import { startGoogleSignIn } from "@/data/identity"
@@ -89,73 +89,6 @@ function StepDots({ active }: { active: 0 | 1 }) {
         />
       ))}
     </div>
-  )
-}
-
-function PrimaryButton({
-  onClick,
-  children,
-}: {
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <Squircle asChild pill>
-      <motion.button
-        type="button"
-        onClick={onClick}
-        whileTap={{ scale: 0.98 }}
-        className="w-full rounded-full bg-primary py-3.5 text-[15px] font-semibold text-primary-foreground"
-      >
-        {children}
-      </motion.button>
-    </Squircle>
-  )
-}
-
-// The secondary action under PrimaryButton: the same pill and type, drawn
-// as an outline (the squircle strokes its own path) instead of filled. Its
-// 1px border box takes 1px off each side of the padding, so the two match.
-function OutlineButton({
-  onClick,
-  busy = false,
-  children,
-}: {
-  onClick: () => void
-  /** Swaps the label for a spinner, keeping the button's size. */
-  busy?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <Squircle asChild pill outline="solid">
-      <motion.button
-        type="button"
-        onClick={onClick}
-        disabled={busy}
-        aria-busy={busy}
-        whileTap={busy ? undefined : { scale: 0.98 }}
-        className="w-full rounded-full py-[13px] text-[15px] font-semibold transition-colors hover:bg-muted disabled:hover:bg-transparent"
-      >
-        {/* The label and the spinner share one cell and cross-fade, as on
-            the paywall's button, so nothing jumps. */}
-        <span className="grid place-items-center">
-          <span
-            className={cn(
-              "col-start-1 row-start-1 transition-opacity duration-200",
-              busy && "opacity-0"
-            )}
-          >
-            {children}
-          </span>
-          <Spinner
-            className={cn(
-              "col-start-1 row-start-1 opacity-0 transition-opacity duration-200",
-              busy && "opacity-90"
-            )}
-          />
-        </span>
-      </motion.button>
-    </Squircle>
   )
 }
 
