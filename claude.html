@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Yaffle and Claude</title>
+  <meta name="robots" content="noindex" />
+  <!-- The address carries a sign-in request; no other site needs to see it. -->
+  <meta name="referrer" content="no-referrer" />
+
+  <!-- yaffleapp.com is the primary domain (ADR 0015), as in index.html. -->
+  <script>
+    if (/^goyaffle\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) {
+      location.replace("https://yaffleapp.com" + location.pathname + location.search + location.hash)
+    }
+  </script>
+
+  <meta name="theme-color" content="#f6f1e6" />
+  <!-- Light or dark before the first frame, as in index.html. -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("theme")
+        if (t !== "dark" && t !== "light") {
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+        }
+        document.documentElement.classList.add(t)
+        var m = document.querySelector('meta[name="theme-color"]')
+        if (m) m.setAttribute("content", t === "dark" ? "#17110c" : "#f6f1e6")
+      } catch (e) {}
+    })()
+  </script>
+
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/claude.tsx"></script>
+</body>
+
+</html>

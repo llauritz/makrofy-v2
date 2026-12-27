@@ -31,3 +31,7 @@ makrofy-v1/
 
 # Local agent worktrees (never commit — they are embedded checkouts)
 .claude/worktrees/
+
+# Function settings with personal data (functions/.env.goyaffle holds the
+# addresses that may connect Claude)
+functions/.env*

@@ -442,6 +442,41 @@ export const en = {
     noticeDismiss: "Got it",
   },
 
+  // yaffleapp.com/claude: connecting Claude to the food log (ADR 0016).
+  // `app` is the product asking, "Claude" or "Claude Code".
+  claude: {
+    consentTitle: (app: string) => `Connect ${app} to Yaffle`,
+    canRead: (app: string) =>
+      `${app} will be able to read what you logged: your food entries with calories and macros, your daily goal, and how completely you logged each day. It can’t add, change or delete anything.`,
+    whereItGoes:
+      "What it reads is sent to Anthropic, the company that makes Claude. You can disconnect at any time on yaffleapp.com/claude.",
+    whichAccount: "Use the Google account you use in Yaffle.",
+    otherAccount: "Other account",
+    allow: "Allow access",
+    cancel: "Cancel",
+    manageTitle: "Yaffle and Claude",
+    howTo:
+      "Claude can read your food log and use it in your chats and projects. Add this address as a custom connector in Claude, then press Connect there.",
+    copy: "Copy address",
+    copied: "Copied",
+    openClaude: "Open Claude’s connector settings",
+    connections: "Connections",
+    signInToSee: "Sign in to see and end your connections.",
+    none: "Claude isn’t connected to this account.",
+    since: (connected: string, used: string) =>
+      `Connected ${connected} · last used ${used}`,
+    disconnect: "Disconnect",
+    noAccount: (email: string) =>
+      `${email} has no Yaffle account. Sign in with it in Yaffle’s settings first, or use another account.`,
+    notAvailable: "Connecting Claude isn’t available for this account.",
+    signInAgain: "The sign-in has expired. Choose “Other account” and sign in again.",
+    failedTitle: "That didn’t work",
+    badLink:
+      "The link from Claude is incomplete or out of date. Go back to Claude and press Connect again.",
+    failed: "Yaffle’s server didn’t answer. Check your connection and try again.",
+    tryAgain: "Try again",
+  },
+
   day: {
     today: "Today",
     yesterday: "Yesterday",

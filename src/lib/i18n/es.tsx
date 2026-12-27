@@ -405,6 +405,40 @@ export const es: Dictionary = {
     noticeDismiss: "Entendido",
   },
 
+  claude: {
+    consentTitle: (app) => `Conectar ${app} con Yaffle`,
+    canRead: (app) =>
+      `${app} podrá leer lo que registraste: tus comidas con calorías y macros, tu objetivo diario y qué tan completo está el registro de cada día. No puede agregar, cambiar ni borrar nada.`,
+    whereItGoes:
+      "Lo que lee se envía a Anthropic, la empresa que hace Claude. Puedes desconectarlo cuando quieras en yaffleapp.com/claude.",
+    whichAccount: "Usa la cuenta de Google que usas en Yaffle.",
+    otherAccount: "Otra cuenta",
+    allow: "Permitir acceso",
+    cancel: "Cancelar",
+    manageTitle: "Yaffle y Claude",
+    howTo:
+      "Claude puede leer tu registro de comidas y usarlo en tus chats y proyectos. Agrega esta dirección como conector personalizado en Claude y pulsa Conectar allí.",
+    copy: "Copiar dirección",
+    copied: "Copiada",
+    openClaude: "Abrir los conectores de Claude",
+    connections: "Conexiones",
+    signInToSee: "Inicia sesión para ver y cerrar tus conexiones.",
+    none: "Claude no está conectado a esta cuenta.",
+    since: (connected, used) => `Conectado ${connected} · último uso ${used}`,
+    disconnect: "Desconectar",
+    noAccount: (email) =>
+      `${email} no tiene cuenta de Yaffle. Inicia sesión con ella primero en los ajustes de Yaffle, o usa otra cuenta.`,
+    notAvailable: "Conectar Claude no está disponible para esta cuenta.",
+    signInAgain:
+      "La sesión caducó. Elige “Otra cuenta” y vuelve a iniciar sesión.",
+    failedTitle: "No funcionó",
+    badLink:
+      "El enlace de Claude está incompleto o caducado. Vuelve a Claude y pulsa Conectar otra vez.",
+    failed:
+      "El servidor de Yaffle no respondió. Revisa tu conexión e inténtalo de nuevo.",
+    tryAgain: "Reintentar",
+  },
+
   day: {
     today: "Hoy",
     yesterday: "Ayer",
