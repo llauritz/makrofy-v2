@@ -204,6 +204,8 @@ export function MainScreen({
           <CoverageControl
             day={selectedDay}
             entryCount={visible.length}
+            consumedKcal={summary.consumed}
+            goalKcal={goalKcal}
             level={coverage}
             onSelect={handleCoverage}
           />

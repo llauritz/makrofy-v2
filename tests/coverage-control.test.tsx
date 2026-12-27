@@ -30,7 +30,10 @@ beforeAll(() => {
   })) as typeof window.matchMedia
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 const PAST_DAY = "2026-01-05" // long closed, whatever today is
 
@@ -38,6 +41,7 @@ function renderControl(
   props: Partial<{
     day: string
     entryCount: number
+    consumedKcal: number
     level: CoverageLevel | null
     onSelect: (level: CoverageLevel) => void
   }> = {},
@@ -47,6 +51,8 @@ function renderControl(
       <CoverageControl
         day={props.day ?? PAST_DAY}
         entryCount={props.entryCount ?? 2}
+        consumedKcal={props.consumedKcal ?? 500}
+        goalKcal={2000}
         level={props.level ?? null}
         onSelect={props.onSelect ?? (() => {})}
       />
@@ -70,6 +76,15 @@ describe("CoverageControl", () => {
   it("renders nothing for a future Day", () => {
     renderControl({ day: "2999-01-01" })
     expect(screen.queryByRole("button", { name: "Some" })).toBeNull()
+  })
+
+  it("asks before the evening once today passes 80% of the Goal", () => {
+    vi.useFakeTimers({ now: new Date(2026, 6, 11, 14) })
+    const { unmount } = renderControl({ day: "2026-07-11", consumedKcal: 1600 })
+    expect(screen.queryByRole("button", { name: "Some" })).toBeNull()
+    unmount()
+    renderControl({ day: "2026-07-11", consumedKcal: 1601 })
+    expect(screen.getByRole("button", { name: "Some" })).toBeTruthy()
   })
 
   it("reports the tapped level", () => {
