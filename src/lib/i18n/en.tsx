@@ -66,13 +66,25 @@ export const en = {
   },
 
   coverage: {
-    // The Coverage control's caption (issue #42): asks about the log↔intake
-    // relationship, deliberately day-neutral so it reads the same on today's
-    // evening control and any closed Day.
-    question: "How much of what you ate made it into the log?",
+    // The Coverage control's caption (issue #42): the start of a sentence the
+    // chosen chip finishes ("Today I logged" … "Most").
+    captionToday: "Today I logged",
+    captionPast: "That day I logged",
     some: "Some",
     most: "Most",
     everything: "Everything",
+    // The question mark beside the chips, and the sheet it opens. The effects
+    // describe lib/stats.ts: Some is left out of averages, Most counts there
+    // but not in the in-range measure, Everything counts in both.
+    explain: "What this selection does",
+    sheetTitle: "How much you logged",
+    sheetIntro: "Your choice sets how the day counts in the statistics.",
+    effect: {
+      some: "Left out of averages and not compared with your goal.",
+      most: "Counts in averages, but is not compared with your goal.",
+      everything: "Counts in averages and is compared with your goal.",
+    },
+    sheetDefault: "If you choose nothing, the day counts as Everything.",
   },
 
   stats: {
