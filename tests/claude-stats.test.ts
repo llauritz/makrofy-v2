@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   dayTotals,
   firstOpenDay,
+  roundDay,
   summarise,
   type Coverage,
   type LogEntry,
@@ -59,6 +60,22 @@ describe("the Claude connection's sums", () => {
     // Not the partly logged Day, and not today.
     expect(summary.days_in_averages).toBe(4)
     expect(summary.average_protein_g).toBe(70.1)
+  })
+
+  it("sum fibre and salt only where an entry says", () => {
+    const log = [
+      { ...entry("2026-12-08", 500), fiber: 6.4, salt: 0.04 },
+      { ...entry("2026-12-08", 500), salt: 0.96 },
+      { ...entry("2026-12-09", 500), fiber: 0 },
+      entry("2026-12-10", 500),
+    ]
+    const totals = dayTotals(log, new Map(), TODAY).map(roundDay)
+    expect(totals[0]).toMatchObject({ fiber_g: 6.4, salt_g: 1 })
+    expect(totals[2]).not.toHaveProperty("fiber_g")
+    expect(summarise(totals, null).other_nutrients).toEqual({
+      fiber_g: { average: 3.2, days: 2 },
+      salt_g: { average: 1, days: 1 },
+    })
   })
 
   it("say nothing rather than zero for an empty range", () => {

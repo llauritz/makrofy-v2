@@ -13,7 +13,22 @@ import {
 
 export type Coverage = "some" | "most" | "everything"
 
-export interface LogEntry {
+/**
+ * What an Entry can carry besides the three macros (PR #140). They are typed
+ * by hand and often missing, so a sum covers only the Entries that say, and a
+ * Day where none does has no figure rather than a zero.
+ */
+export const EXTRAS = {
+  fiber: "fiber_g",
+  sugar: "sugar_g",
+  saturatedFat: "saturated_fat_g",
+  salt: "salt_g",
+} as const
+type ExtraField = keyof typeof EXTRAS
+type ExtraGrams = (typeof EXTRAS)[ExtraField]
+const EXTRA_FIELDS = Object.keys(EXTRAS) as ExtraField[]
+
+export interface LogEntry extends Partial<Record<ExtraField, number>> {
   date: string
   label: string
   kcal: number
@@ -32,7 +47,7 @@ export interface Goal {
   carbs?: number
 }
 
-export interface DayTotal {
+export interface DayTotal extends Partial<Record<ExtraGrams, number>> {
   date: string
   kcal: number
   protein_g: number
@@ -52,6 +67,10 @@ export interface Summary {
   average_protein_g: number | null
   average_fat_g: number | null
   average_carbs_g: number | null
+  /** Averages over only the Days that have a figure, and how many those are. */
+  other_nutrients: Partial<
+    Record<ExtraGrams, { average: number; days: number }>
+  >
   /** 80–110% of the calorie goal, the band the app itself uses. */
   goal_range_kcal: { from: number; to: number } | null
   days_judged_against_goal: number
@@ -100,6 +119,20 @@ export async function readCoverage(
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
+// Salt comes in hundredths of a gram, so the extras keep two decimals.
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/** An Entry's extras under the names Claude sees, leaving out missing ones. */
+export function extrasOf(
+  entry: LogEntry
+): Partial<Record<ExtraGrams, number>> {
+  const out: Partial<Record<ExtraGrams, number>> = {}
+  for (const field of EXTRA_FIELDS) {
+    const grams = entry[field]
+    if (grams !== undefined) out[EXTRAS[field]] = grams
+  }
+  return out
+}
 
 /** Totals for each Day that has Entries, oldest first. */
 export function dayTotals(
@@ -128,14 +161,22 @@ export function dayTotals(
     day.fat_g += e.fat ?? 0
     day.carbs_g += e.carbs ?? 0
     day.entries += 1
+    for (const [name, grams] of Object.entries(extrasOf(e))) {
+      day[name as ExtraGrams] = (day[name as ExtraGrams] ?? 0) + grams
+    }
   }
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /** Tidy sums for the reply; the averages work on the exact ones. */
 export function roundDay(day: DayTotal): DayTotal {
+  const rounded = { ...day }
+  for (const name of Object.values(EXTRAS)) {
+    const grams = day[name]
+    if (grams !== undefined) rounded[name] = round2(grams)
+  }
   return {
-    ...day,
+    ...rounded,
     kcal: round1(day.kcal),
     protein_g: round1(day.protein_g),
     fat_g: round1(day.fat_g),
@@ -159,6 +200,15 @@ export function summarise(
   const grams = (value: number | null) =>
     value === null ? null : round1(value)
   const kcal = mean((d) => d.kcal)
+  const others: Summary["other_nutrients"] = {}
+  for (const name of Object.values(EXTRAS)) {
+    const known = counted.flatMap((d) => d[name] ?? [])
+    if (known.length === 0) continue
+    others[name] = {
+      average: round2(known.reduce((sum, g) => sum + g, 0) / known.length),
+      days: known.length,
+    }
+  }
   return {
     days_logged: days.length,
     days_in_averages: counted.length,
@@ -166,6 +216,7 @@ export function summarise(
     average_protein_g: grams(mean((d) => d.protein_g)),
     average_fat_g: grams(mean((d) => d.fat_g)),
     average_carbs_g: grams(mean((d) => d.carbs_g)),
+    other_nutrients: others,
     goal_range_kcal: range,
     days_judged_against_goal: judged.length,
     days_in_goal_range: judged.filter(
