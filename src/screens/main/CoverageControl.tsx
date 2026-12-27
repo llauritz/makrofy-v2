@@ -2,8 +2,9 @@ import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 
 import type { CoverageLevel } from "@/data/days"
+import { isToday } from "@/lib/day"
 import { useI18n } from "@/lib/i18n/useI18n"
-import { SPRING } from "./anim"
+import { FADE_IN, FADE_OUT, SPRING } from "./anim"
 import {
   COVERAGE_LEVELS,
   nextCoverageGateChange,
@@ -17,7 +18,8 @@ import { Squircle } from "@/components/ui/squircle"
 // in coverage.ts). Keyed off the selected Day alone, so it is
 // navigator-agnostic. The stored label reads as the one outlined chip; tapping
 // reports the level and the parent decides what the tap means (set, or clear on
-// the already-stored label).
+// the already-stored label). The question mark beside the chips asks the parent
+// for the sheet that explains them (CoverageSheet).
 export function CoverageControl({
   day,
   entryCount,
@@ -25,6 +27,7 @@ export function CoverageControl({
   goalKcal,
   level,
   onSelect,
+  onExplain,
 }: {
   day: string
   entryCount: number
@@ -34,6 +37,7 @@ export function CoverageControl({
   /** The Day's stored label; null while unlabelled (the trusted default). */
   level: CoverageLevel | null
   onSelect: (level: CoverageLevel) => void
+  onExplain: () => void
 }) {
   const { t } = useI18n()
   const visible = showCoverageControl(day, {
@@ -71,7 +75,17 @@ export function CoverageControl({
               softened text, and the stored label is a plain ink outline —
               never a fill. */}
           <div className="px-1 text-center text-[11px] text-muted-foreground/70">
-            {t.coverage.question}
+            {/* Fades between Days, where "Today" and "That day" trade places. */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={isToday(day) ? "today" : "past"}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: FADE_IN }}
+                exit={{ opacity: 0, transition: FADE_OUT }}
+              >
+                {isToday(day) ? t.coverage.captionToday : t.coverage.captionPast}
+              </motion.div>
+            </AnimatePresence>
           </div>
           <div className="mt-2 flex flex-wrap justify-center gap-1.5 px-1">
             {COVERAGE_LEVELS.map((chip) => (
@@ -98,6 +112,18 @@ export function CoverageControl({
                 </motion.button>
               </Squircle>
             ))}
+            <Squircle asChild pill outline="solid">
+              <motion.button
+                type="button"
+                aria-label={t.coverage.explain}
+                aria-haspopup="dialog"
+                onClick={onExplain}
+                whileTap={{ scale: 0.95 }}
+                className="flex size-[30px] items-center justify-center rounded-full text-xs font-medium text-muted-foreground"
+              >
+                ?
+              </motion.button>
+            </Squircle>
           </div>
         </motion.div>
       )}

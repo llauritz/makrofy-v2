@@ -33,6 +33,7 @@ import {
 import { AddCard } from "./AddCard"
 import { CalendarSheet } from "./CalendarSheet"
 import { CoverageControl } from "./CoverageControl"
+import { CoverageSheet } from "./CoverageSheet"
 import { DayStrip } from "./DayStrip"
 import { DaySyncSpinner } from "./DaySyncSpinner"
 import { EntryList } from "./EntryList"
@@ -71,6 +72,7 @@ export function MainScreen({
   const [settingsHighlight, setSettingsHighlight] =
     React.useState<SettingsHighlight>(null)
   const [calendarOpen, setCalendarOpen] = React.useState(false)
+  const [coverageSheetOpen, setCoverageSheetOpen] = React.useState(false)
   // The Entry awaiting a deferred delete — hidden from the log while its undo
   // snackbar is up; the real delete fires only when the window lapses.
   const [pending, setPending] = React.useState<Entry | null>(null)
@@ -208,6 +210,7 @@ export function MainScreen({
             goalKcal={goalKcal}
             level={coverage}
             onSelect={handleCoverage}
+            onExplain={() => setCoverageSheetOpen(true)}
           />
           <div className="flex-1" />
         </div>
@@ -249,6 +252,10 @@ export function MainScreen({
           goToDay(day)
           setCalendarOpen(false)
         }}
+      />
+      <CoverageSheet
+        open={coverageSheetOpen}
+        onOpenChange={setCoverageSheetOpen}
       />
       <SettingsSheet
         open={settingsOpen}

@@ -52,10 +52,20 @@ export const es: Dictionary = {
   },
 
   coverage: {
-    question: "¿Cuánto de lo que comiste quedó registrado?",
+    captionToday: "Hoy registré",
+    captionPast: "Ese día registré",
     some: "Algo",
     most: "La mayoría",
     everything: "Todo",
+    explain: "Qué hace esta selección",
+    sheetTitle: "Cuánto registraste",
+    sheetIntro: "Tu elección define cómo cuenta el día en las estadísticas.",
+    effect: {
+      some: "Queda fuera de las medias y no se compara con tu objetivo.",
+      most: "Cuenta en las medias, pero no se compara con tu objetivo.",
+      everything: "Cuenta en las medias y se compara con tu objetivo.",
+    },
+    sheetDefault: "Si no eliges nada, el día cuenta como Todo.",
   },
 
   stats: {
