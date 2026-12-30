@@ -3,6 +3,7 @@ import { useIdentity } from "@/data/hooks"
 import { setTracked } from "@/data/tracked"
 import { db } from "@/lib/firebase"
 import { useI18n } from "@/lib/i18n/useI18n"
+import { FILL_EXTRAS } from "@/lib/macro-fill"
 import { canToggle, MAX_TRACKED, toggleTracked } from "@/lib/nutrients"
 import { NUTRIENTS } from "@/screens/main/macros"
 import { NutrientToggle } from "@/screens/main/MacroPills"
@@ -41,9 +42,11 @@ export function TrackedNutrientsSetting() {
           />
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t.settings.nutrientsNote}
-      </p>
+      {!FILL_EXTRAS && (
+        <p className="text-xs text-muted-foreground">
+          {t.settings.nutrientsNote}
+        </p>
+      )}
     </div>
   )
 }

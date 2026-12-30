@@ -167,7 +167,7 @@ export const en = {
   macros: {
     // The nutrient names, keyed by the Entry field (ADR 0003, 0018): the
     // Settings choice, and the per-input aria-labels ("Protein grams"). The
-    // letters on chips (P, F, C, Fi, …) are the same in every language and
+    // letters on chips (P, F, C, S) are the same in every language and
     // stay in the macro table (screens/main/macros.ts).
     protein: "Protein",
     fat: "Fat",
@@ -227,7 +227,9 @@ export const en = {
       <>
         Tap <span className="font-medium text-foreground">Share</span> in the
         browser&rsquo;s toolbar. In Safari on iOS 26, open the{" "}
-        <span className="font-medium text-foreground">&middot;&middot;&middot;</span>{" "}
+        <span className="font-medium text-foreground">
+          &middot;&middot;&middot;
+        </span>{" "}
         menu first.
       </>
     ),

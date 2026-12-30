@@ -20,6 +20,7 @@ import {
   parseMacros,
   parseOptional,
 } from "./fields"
+import { extrasToFill, NUTRIENTS } from "./macros"
 import { MacroInputPill, MacroInputRow } from "./MacroPills"
 import {
   aiZoneStateOf,
@@ -67,21 +68,27 @@ export function EntryEditor({
   const { flags, setFlags, acceptFlag } = useFormFlags(
     formFlagsFrom(entry.flagged)
   )
+  const extras = extrasToFill(tracked)
   const ai = useAiFill({
     uid,
+    extras,
     // Complete only what was blank at the ✨ tap; typed values are the
     // anchor, never the target. New doubt joins the seeded flags, but only
     // where the fill actually wrote.
     apply: (food, newFlags) => {
-      const fillable = fillableFrom(knownFromInputs(kcal, macros))
+      const fillable = fillableFrom(
+        knownFromInputs(kcal, macros, extras),
+        extras
+      )
       const values = fillValuesFrom(food)
       if (fillable.has("kcal")) setKcal(values.kcal)
-      setMacros((prev) => ({
-        ...prev,
-        p: fillable.has("p") ? values.p : prev.p,
-        f: fillable.has("f") ? values.f : prev.f,
-        c: fillable.has("c") ? values.c : prev.c,
-      }))
+      setMacros((prev) => {
+        const next = { ...prev }
+        for (const m of NUTRIENTS) {
+          if (fillable.has(m.key)) next[m.key] = values[m.key] ?? prev[m.key]
+        }
+        return next
+      })
       setFlags((prev) => {
         const next = new Set(prev)
         for (const flag of newFlags) if (fillable.has(flag)) next.add(flag)
@@ -94,7 +101,7 @@ export function EntryEditor({
 
   const canSave = label.trim() !== ""
   // What a fill could still write — also which fields pulse while thinking.
-  const fillable = fillableFrom(knownFromInputs(kcal, macros))
+  const fillable = fillableFrom(knownFromInputs(kcal, macros, extras), extras)
 
   const save = () => {
     if (!canSave) return
@@ -133,7 +140,7 @@ export function EntryEditor({
   const startAi = () => {
     const description = label.trim()
     if (uid === null || ai.thinking || !canFill || description === "") return
-    ai.start(promptFrom(description, knownFromInputs(kcal, macros)))
+    ai.start(promptFrom(description, knownFromInputs(kcal, macros, extras)))
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {

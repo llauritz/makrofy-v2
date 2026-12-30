@@ -19,13 +19,18 @@ European food label prints. All are optional gram fields on the Entry
   The boot mirror carries it (ADR 0011), so a launch paints the right fields
   in its first frame. A union merge keeps the existing account's choice.
 - **At most four**, because the day's totals sit beside the ring: four fit as
-  two rows of two without growing the card.
-- **Marks are the same in every language**, like P/F/C. The extras take two
-  letters (Fi, Su, Sf, Sa): by first letter alone, fat and fiber would share F,
-  and sugar, saturated fat and salt would share S.
-- **The AI fill is unchanged.** It returns kcal, protein, fat and carbs, and
-  the prompt and schema are untouched; the extras are typed, or come back with
-  a Suggestion. Asking the model for more needs a benchmark first.
+  two rows of two without growing the card. The input fields fit four on one
+  line on most phones and wrap to two rows below that.
+- **Marks are one letter, the same in every language**, like P/F/C. Fat and
+  fiber share F; sugar, saturated fat and salt share S. The color tells them
+  apart, and the fields and chips carry the full name for screen readers. Two
+  letters (Fi, Su) were tried and read like the periodic table.
+- **The AI fill returns what is tracked.** Tracked extras are added to the
+  prompt and the schema; without any, the request is exactly the P/F/C one. An
+  extra the model leaves out stays blank instead of failing the fill. This sits
+  behind `FILL_EXTRAS` (`src/lib/macro-fill.ts`) until it has been compared
+  with today's fill (`scripts/ai-bench/extras.mjs`); until then the extras are
+  typed, or come back with a Suggestion.
 - **Statistics still split calories by protein, fat and carbs.** The extras
   are parts of those (or, for salt, carry no calories), so they have no share.
 - Salt keeps two decimals where others keep one: 0.04 g is a real figure.

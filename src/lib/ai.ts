@@ -3,8 +3,10 @@ import { describeAiError, describeBadOutput } from "./ai-report"
 import { app } from "./firebase"
 import { callable } from "./functions"
 import {
+  AI_EXTRAS,
   parseMacroFillResponse,
-  SYSTEM_PROMPT,
+  systemPromptFor,
+  type AiExtra,
   type MacroFillResult,
 } from "./macro-fill"
 
@@ -48,14 +50,20 @@ export interface AiFillReply {
 
 type Model = import("firebase/ai").GenerativeModel
 
-let modelPromise: Promise<Model> | null = null
+// One per set of extras asked for: the instructions and schema are the model's.
+const models = new Map<string, Promise<Model>>()
 
-function ensureModel(): Promise<Model> {
-  modelPromise ??= createModel({
-    model: MODEL_ID,
-    thinkingLevel: THINKING_LEVEL,
-  })
-  return modelPromise
+function ensureModel(extras: readonly AiExtra[]): Promise<Model> {
+  const key = extras.join()
+  let model = models.get(key)
+  if (!model) {
+    model = createModel(
+      { model: MODEL_ID, thinkingLevel: THINKING_LEVEL },
+      extras
+    )
+    models.set(key, model)
+  }
+  return model
 }
 
 let sdkPromise: Promise<{
@@ -99,15 +107,18 @@ async function initSdk() {
  * The production request shape for a given model config. Exported for the
  * dev bench (src/dev/ai-bench.ts) so it times exactly what users get.
  */
-export async function createModel(config: AiModelConfig): Promise<Model> {
+export async function createModel(
+  config: AiModelConfig,
+  extras: readonly AiExtra[] = []
+): Promise<Model> {
   const { ai, aiSdk } = await ensureSdk()
   return aiSdk.getGenerativeModel(ai, {
     model: config.model,
-    systemInstruction: SYSTEM_PROMPT,
+    systemInstruction: systemPromptFor(extras),
     tools: [{ googleSearch: {} }],
     generationConfig: {
       responseMimeType: "application/json",
-      responseSchema: buildResponseSchema(aiSdk.Schema),
+      responseSchema: buildResponseSchema(aiSdk.Schema, extras),
       ...(config.thinkingLevel && {
         thinkingConfig: { thinkingLevel: config.thinkingLevel },
       }),
@@ -119,7 +130,11 @@ export async function createModel(config: AiModelConfig): Promise<Model> {
 // § Recommended Schema, verified on the wire by #20), plus answerChips for the
 // ambiguous tier's quick-tap answers (#5's contract; the tier rules that bind
 // fields to statuses live in SYSTEM_PROMPT — this shape can't express them).
-function buildResponseSchema(Schema: typeof import("firebase/ai").Schema) {
+function buildResponseSchema(
+  Schema: typeof import("firebase/ai").Schema,
+  extras: readonly AiExtra[]
+) {
+  const wires = extras.map((e) => AI_EXTRAS[e].wire)
   return Schema.object({
     properties: {
       status: Schema.enumString({
@@ -135,6 +150,7 @@ function buildResponseSchema(Schema: typeof import("firebase/ai").Schema) {
           protein_g: Schema.number(),
           carbs_g: Schema.number(),
           fat_g: Schema.number(),
+          ...Object.fromEntries(wires.map((w) => [w, Schema.number()])),
         },
         optionalProperties: ["grams"],
       }),
@@ -149,6 +165,7 @@ function buildResponseSchema(Schema: typeof import("firebase/ai").Schema) {
             "protein_g",
             "carbs_g",
             "fat_g",
+            ...wires,
           ],
         }),
       }),
@@ -180,11 +197,13 @@ function buildResponseSchema(Schema: typeof import("firebase/ai").Schema) {
  * but not in contract shape — callers treat that like a failed call. Network
  * and service errors (offline, 401 without App Check, quota) propagate as
  * exceptions. Either way the failure is reported for monitoring (ADR 0014);
- * `final` marks the answer to a clarifying question.
+ * `final` marks the answer to a clarifying question; `extras` are the
+ * nutrients to return beside P/F/C.
  */
 export async function fillMacros(
   prompt: string,
-  final = false
+  final = false,
+  extras: readonly AiExtra[] = []
 ): Promise<AiFillReply | null> {
   const started = performance.now()
   const ctx = () => ({
@@ -195,7 +214,7 @@ export async function fillMacros(
   let response: import("firebase/ai").EnhancedGenerateContentResponse
   let text: string
   try {
-    const model = await ensureModel()
+    const model = await ensureModel(extras)
     response = (await model.generateContent(prompt)).response
     text = response.text()
   } catch (err) {

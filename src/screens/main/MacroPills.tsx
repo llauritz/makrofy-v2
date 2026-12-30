@@ -76,6 +76,19 @@ export function MacroChips({
   )
 }
 
+/**
+ * The font size at which `value` fits its pill (a size container): 14px, or
+ * less for a figure wider than the room beside the letter. Digits are 0.665em
+ * wide here and a separator 0.42em, a touch over their real width.
+ */
+function fitted(value: string) {
+  const separators = value.match(/[.,]/g)?.length ?? 0
+  const ems = (value.length - separators) * 0.665 + separators * 0.42
+  return ems === 0
+    ? undefined
+    : `min(0.875rem, calc((100cqi - 0.9375rem) / ${ems.toFixed(2)}))`
+}
+
 type InputSize = "sm" | "md"
 
 // `md` is the add card and the inline entry editor; `sm` the glossary's
@@ -86,9 +99,11 @@ const INPUT_SIZE: Record<InputSize, { pill: string; letter: string }> = {
 }
 
 /**
- * The input pills' layout, one pill per tracked nutrient: up to three share a
- * line, four make two lines of two, because a quarter of a phone's width can't
- * show a figure like 12.5.
+ * The input pills' layout, one pill per tracked nutrient, on one line. Four
+ * share it wherever each keeps room for a figure like 12.5 (the add card on
+ * every phone from 360 px up); a narrower spot, such as the glossary's editor,
+ * gets two lines of two. The switch is a container query, so it is right in the
+ * first frame and follows a rotation.
  */
 export function MacroInputRow({
   children,
@@ -97,13 +112,16 @@ export function MacroInputRow({
 }) {
   const tracked = useTrackedNutrients()
   return (
-    <div
-      className={
-        "min-w-0 flex-1 gap-2 " +
-        (tracked.length > 3 ? "grid grid-cols-2" : "flex items-center")
-      }
-    >
-      {tracked.map(children)}
+    <div className="@container/pills min-w-0 flex-1">
+      <div
+        className={
+          tracked.length > 3
+            ? "grid grid-cols-2 gap-2 @min-[248px]/pills:grid-cols-4 @min-[248px]/pills:gap-1.5"
+            : "flex items-center gap-2"
+        }
+      >
+        {tracked.map(children)}
+      </div>
     </div>
   )
 }
@@ -126,10 +144,13 @@ export function MacroInputPill({
 }) {
   const { t } = useI18n()
   const s = INPUT_SIZE[size]
+  // Four on a line drop the unit and some padding, and a long figure shrinks
+  // to fit rather than losing its last digits.
+  const four = useTrackedNutrients().length > 3
   return (
     <Squircle asChild pill>
       <label
-        className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-full ${s.pill} ${className}`}
+        className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-full ${s.pill} ${four ? "@container/pill @min-[248px]/pills:gap-1 @min-[248px]/pills:px-[7px]" : ""} ${className}`}
         style={{ backgroundColor: tint(macro, INPUT_TINT) }}
       >
         <MacroLetter macro={macro} className={s.letter} />
@@ -138,8 +159,13 @@ export function MacroInputPill({
           placeholder="0"
           inputMode="decimal"
           className="w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none placeholder:text-[#a5988a]"
+          style={four ? { fontSize: fitted(input.value) } : undefined}
         />
-        <span className="text-xs text-[#a5988a]">{t.units.g}</span>
+        <span
+          className={`text-xs text-[#a5988a] ${four ? "@min-[248px]/pills:hidden" : ""}`}
+        >
+          {t.units.g}
+        </span>
       </label>
     </Squircle>
   )

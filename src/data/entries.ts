@@ -23,12 +23,13 @@ import {
   NUTRIENT_FIELDS,
   pickNutrients,
   type NutrientAmounts,
+  type NutrientField,
 } from "@/lib/nutrients"
 import type { SnapshotMeta } from "@/lib/sync"
 
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack" | "unknown"
 export type EntrySource = "manual" | "history" | "ai"
-export type FlaggableField = "kcal" | "protein" | "fat" | "carbs"
+export type FlaggableField = "kcal" | NutrientField
 
 // Schema per ADR 0003, nutrients per ADR 0018 — one flat collection /users/{uid}/entries/{autoId}.
 export interface Entry extends NutrientAmounts {
@@ -77,11 +78,8 @@ export type EntryEdit = EntryNutrients & {
  * missing — a logged value is never overwritten — plus the fields the model
  * was still unsure about among those it filled.
  */
-export interface EntryAiFill {
+export interface EntryAiFill extends NutrientAmounts {
   kcal?: number
-  protein?: number
-  fat?: number
-  carbs?: number
   flagged?: FlaggableField[]
 }
 
@@ -134,7 +132,7 @@ export function updateEntry(
   db: Firestore,
   uid: string,
   id: string,
-  edit: EntryEdit,
+  edit: EntryEdit
 ): void {
   const data: Record<string, unknown> = {
     label: edit.label,
@@ -168,13 +166,13 @@ export function applyAiFill(
   db: Firestore,
   uid: string,
   id: string,
-  fill: EntryAiFill,
+  fill: EntryAiFill
 ): void {
   const data: Record<string, unknown> = {
     source: "ai",
     updatedAt: serverTimestamp(),
   }
-  for (const field of ["kcal", "protein", "fat", "carbs", "flagged"] as const) {
+  for (const field of ["kcal", ...NUTRIENT_FIELDS, "flagged"] as const) {
     if (fill[field] !== undefined) data[field] = fill[field]
   }
   updateDoc(doc(entriesCollection(db, uid), id), data).catch((err) => {
@@ -194,14 +192,16 @@ export function listenToDay(
   db: Firestore,
   uid: string,
   day: string,
-  onChange: (entries: Entry[]) => void,
+  onChange: (entries: Entry[]) => void
 ): Unsubscribe {
   // Sorted client-side: a Day holds at most dozens of Entries, and
   // where('date') + orderBy('createdAt') would need a composite index.
   return onSnapshot(dayQuery(db, uid, day), (snap) =>
     onChange(
-      toEntries(snap).sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis()),
-    ),
+      toEntries(snap).sort(
+        (a, b) => a.createdAt.toMillis() - b.createdAt.toMillis()
+      )
+    )
   )
 }
 
@@ -216,12 +216,12 @@ export function listenToDayFreshness(
   db: Firestore,
   uid: string,
   day: string,
-  onChange: (fromCache: boolean) => void,
+  onChange: (fromCache: boolean) => void
 ): Unsubscribe {
   return onSnapshot(
     dayQuery(db, uid, day),
     { includeMetadataChanges: true },
-    (snap) => onChange(snap.metadata.fromCache),
+    (snap) => onChange(snap.metadata.fromCache)
   )
 }
 
@@ -229,9 +229,11 @@ export function listenToDayFreshness(
 export function listenToAllEntries(
   db: Firestore,
   uid: string,
-  onChange: (entries: Entry[]) => void,
+  onChange: (entries: Entry[]) => void
 ): Unsubscribe {
-  return onSnapshot(entriesCollection(db, uid), (snap) => onChange(toEntries(snap)))
+  return onSnapshot(entriesCollection(db, uid), (snap) =>
+    onChange(toEntries(snap))
+  )
 }
 
 /** Whether a profile has logged anything, as the first-run gate sees it. */
@@ -245,10 +247,10 @@ export type EntriesStatus = "loading" | "none" | "some"
 export function listenToHasEntries(
   db: Firestore,
   uid: string,
-  onChange: (hasEntries: boolean) => void,
+  onChange: (hasEntries: boolean) => void
 ): Unsubscribe {
   return onSnapshot(query(entriesCollection(db, uid), limit(1)), (snap) =>
-    onChange(!snap.empty),
+    onChange(!snap.empty)
   )
 }
 
@@ -263,7 +265,7 @@ export function listenToHasEntries(
 export function listenToSyncMetadata(
   db: Firestore,
   uid: string,
-  onChange: (meta: SnapshotMeta) => void,
+  onChange: (meta: SnapshotMeta) => void
 ): Unsubscribe {
   return onSnapshot(
     entriesCollection(db, uid),
@@ -272,7 +274,7 @@ export function listenToSyncMetadata(
       onChange({
         hasPendingWrites: snap.metadata.hasPendingWrites,
         fromCache: snap.metadata.fromCache,
-      }),
+      })
   )
 }
 
@@ -282,7 +284,10 @@ export function listenToSyncMetadata(
  * timestamps keep createdAt a real Timestamp even for a still-pending write,
  * matching the listeners.
  */
-export async function readAllEntries(db: Firestore, uid: string): Promise<Entry[]> {
+export async function readAllEntries(
+  db: Firestore,
+  uid: string
+): Promise<Entry[]> {
   return toEntries(await getDocs(entriesCollection(db, uid)))
 }
 
@@ -297,10 +302,13 @@ export async function readAllEntries(db: Firestore, uid: string): Promise<Entry[
 export async function writeEntries(
   db: Firestore,
   uid: string,
-  entries: Entry[],
+  entries: Entry[]
 ): Promise<void> {
   await commitInChunks(db, entries.length, (batch, i) => {
-    batch.set(doc(entriesCollection(db, uid), entries[i].id), toDocData(entries[i]))
+    batch.set(
+      doc(entriesCollection(db, uid), entries[i].id),
+      toDocData(entries[i])
+    )
   })
 }
 
@@ -325,7 +333,7 @@ function toDocData(entry: Entry): Record<string, unknown> {
 // — the shape a new write (addEntry) and a merge copy (toDocData) both need.
 function assignPresentMacros(
   data: Record<string, unknown>,
-  source: NutrientAmounts & Pick<Entry, "flagged">,
+  source: NutrientAmounts & Pick<Entry, "flagged">
 ): void {
   Object.assign(data, pickNutrients(source))
   if (source.flagged !== undefined) data.flagged = source.flagged
@@ -343,6 +351,6 @@ function toEntries(snap: QuerySnapshot): Entry[] {
   // 'estimate' keeps createdAt a real Timestamp while a queued write's
   // server timestamp is still pending, so ordering never sees nulls.
   return snap.docs.map(
-    (d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Entry,
+    (d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Entry
   )
 }

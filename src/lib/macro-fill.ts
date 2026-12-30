@@ -6,11 +6,44 @@
 // which fields belong to which status — those tier rules are enforced here,
 // client-side. The Gemini call itself lives in src/lib/ai.ts.
 import type { EntryAiFill, FlaggableField } from "@/data/entries"
-import type { NutrientKey } from "@/lib/nutrients"
+import type { NutrientAmounts, NutrientKey } from "@/lib/nutrients"
 
-/** The macro fields the model may mark as low-confidence (wire names). */
+/**
+ * The nutrients a fill can return beside protein, fat and carbs (ADR 0018),
+ * and how each is asked for. Only the ones the user tracks are in a request,
+ * so without them the prompt and schema are exactly the P/F/C ones.
+ */
+export const AI_EXTRAS = {
+  fiber: { wire: "fiber_g", ask: "dietary fibre" },
+  sugar: { wire: "sugar_g", ask: "total sugars, natural and added" },
+  saturatedFat: { wire: "saturated_fat_g", ask: "saturated fat" },
+  salt: {
+    wire: "salt_g",
+    ask: "salt, not sodium (salt = sodium × 2.5). For a plain food, count only the salt it contains, not salt someone might add",
+  },
+} as const
+
+export type AiExtra = keyof typeof AI_EXTRAS
+type AiExtraWire = (typeof AI_EXTRAS)[AiExtra]["wire"]
+
+const EXTRA_FIELDS = Object.keys(AI_EXTRAS) as AiExtra[]
+
+/**
+ * Whether the live fill asks for the extras. Off until the comparison with
+ * today's fill has been read (docs/research/ai-bench/): changes to what users
+ * get from the model are benchmarked first.
+ */
+export const FILL_EXTRAS = false
+
+/** The nutrients the model may mark as low-confidence (wire names). */
 export type AiUncertainField =
-  "servingText" | "grams" | "calories" | "protein_g" | "carbs_g" | "fat_g"
+  | "servingText"
+  | "grams"
+  | "calories"
+  | "protein_g"
+  | "carbs_g"
+  | "fat_g"
+  | AiExtraWire
 
 /** The model's reading of the food — its interpretation, never the label. */
 export interface AiFood {
@@ -22,6 +55,11 @@ export interface AiFood {
   protein_g: number
   carbs_g: number
   fat_g: number
+  /** The extras, when they were asked for and the model answered. */
+  fiber_g?: number
+  sugar_g?: number
+  saturated_fat_g?: number
+  salt_g?: number
 }
 
 /**
@@ -61,6 +99,16 @@ Example of a complete "ambiguous" response — note answerChips is filled:
 All macro values are for the described portion (not per 100 g); calories in kcal.
 
 Searching: for common staple foods (plain fruit or vegetables, eggs, butter, rice, generic bread and the like) answer directly from your knowledge — do NOT use Google Search. Use Google Search only for branded, restaurant, or region-specific foods where a label or menu is the source of truth; prefer manufacturer or retailer nutrition data.`
+
+/** The instructions for a fill that also returns `extras`. */
+export function systemPromptFor(extras: readonly AiExtra[]): string {
+  if (extras.length === 0) return SYSTEM_PROMPT
+  const lines = extras.map((e) => `- ${AI_EXTRAS[e].wire}: ${AI_EXTRAS[e].ask}`)
+  return `${SYSTEM_PROMPT}
+
+Also fill these fields of "food", in grams for the described portion, to the same standard as the macros:
+${lines.join("\n")}`
+}
 
 /**
  * Validate one model response into a MacroFillResult, or null if the text
@@ -138,8 +186,7 @@ export function followUpPrompt(
 
 /**
  * The add-card fields a Flagged value can sit on: the kcal input plus the
- * pills (their Macro.key letters). A fill only ever flags kcal and P/F/C; the
- * other keys are in the type so any pill can ask. Doubt about the portion —
+ * pills (their Macro.key letters). Doubt about the portion —
  * servingText, grams or calories — all lands on the kcal field, the headline
  * number that guess actually moves; each macro maps onto its own pill.
  */
@@ -152,6 +199,10 @@ const FLAG_BY_UNCERTAIN: Record<AiUncertainField, FormFlag> = {
   protein_g: "p",
   fat_g: "f",
   carbs_g: "c",
+  fiber_g: "fi",
+  sugar_g: "su",
+  saturated_fat_g: "sf",
+  salt_g: "sa",
 }
 
 export function flagsFromUncertain(fields: AiUncertainField[]): Set<FormFlag> {
@@ -170,6 +221,10 @@ export function flaggedFieldsFrom(
     ["p", "protein"],
     ["f", "fat"],
     ["c", "carbs"],
+    ["fi", "fiber"],
+    ["su", "sugar"],
+    ["sf", "saturatedFat"],
+    ["sa", "salt"],
   ]
   return order.filter(([flag]) => flags.has(flag)).map(([, field]) => field)
 }
@@ -180,29 +235,26 @@ export function flaggedFieldsFrom(
  * its prompt so the estimate stays consistent with them. An absent field is
  * one the fill may write.
  */
-export interface KnownNutrients {
+export interface KnownNutrients extends NutrientAmounts {
   kcal?: number
-  protein?: number
-  fat?: number
-  carbs?: number
 }
 
 /**
  * The values an Entry actually carries. kcal 0 means "no calorie info" (the
  * dashed-row rule, ADR 0003), so it reads as unknown; a present 0-gram macro
- * is a logged value (black coffee) and stays known.
+ * is a logged value (black coffee) and stays known. An extra is only known to
+ * a fill that asks for it.
  */
-export function knownFromEntry(entry: {
-  kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
-}): KnownNutrients {
+export function knownFromEntry(
+  entry: { kcal: number } & NutrientAmounts,
+  extras: readonly AiExtra[] = []
+): KnownNutrients {
   const known: KnownNutrients = {}
   if (entry.kcal !== 0) known.kcal = entry.kcal
   if (entry.protein !== undefined) known.protein = entry.protein
   if (entry.fat !== undefined) known.fat = entry.fat
   if (entry.carbs !== undefined) known.carbs = entry.carbs
+  for (const e of extras) if (entry[e] !== undefined) known[e] = entry[e]
   return known
 }
 
@@ -211,12 +263,22 @@ const FLAG_BY_NUTRIENT: Record<keyof KnownNutrients, FormFlag> = {
   protein: "p",
   fat: "f",
   carbs: "c",
+  fiber: "fi",
+  sugar: "su",
+  saturatedFat: "sf",
+  salt: "sa",
 }
 
-/** The form fields an AI fill may write: those without a known value. */
-export function fillableFrom(known: KnownNutrients): Set<FormFlag> {
+/**
+ * The form fields an AI fill may write: those it returns (kcal, P/F/C and the
+ * `extras` asked for) that hold no known value.
+ */
+export function fillableFrom(
+  known: KnownNutrients,
+  extras: readonly AiExtra[] = []
+): Set<FormFlag> {
   const fillable = new Set<FormFlag>()
-  for (const field of ["kcal", "protein", "fat", "carbs"] as const) {
+  for (const field of ["kcal", "protein", "fat", "carbs", ...extras] as const) {
     if (known[field] === undefined) fillable.add(FLAG_BY_NUTRIENT[field])
   }
   return fillable
@@ -235,46 +297,63 @@ export function promptFrom(label: string, known: KnownNutrients): string {
   if (known.protein !== undefined) parts.push(`${known.protein} g protein`)
   if (known.fat !== undefined) parts.push(`${known.fat} g fat`)
   if (known.carbs !== undefined) parts.push(`${known.carbs} g carbs`)
+  if (known.fiber !== undefined) parts.push(`${known.fiber} g fibre`)
+  if (known.sugar !== undefined) parts.push(`${known.sugar} g sugar`)
+  if (known.saturatedFat !== undefined) {
+    parts.push(`${known.saturatedFat} g saturated fat`)
+  }
+  if (known.salt !== undefined) parts.push(`${known.salt} g salt`)
   return parts.length === 0 ? label : `${label} (${parts.join(", ")})`
 }
 
 /**
  * An AI fill as add-card input strings: kcal a whole number, macro grams at
  * most one decimal (the V1 decimal-vs-integer truncation bug class — round,
- * never truncate).
+ * never truncate), salt two. Extras the fill didn't return are absent.
  */
-export function fillValuesFrom(food: AiFood): {
-  kcal: string
-  p: string
-  f: string
-  c: string
-} {
-  const grams = (n: number) => String(Math.round(n * 10) / 10)
-  return {
-    kcal: String(Math.round(food.calories)),
-    p: grams(food.protein_g),
-    f: grams(food.fat_g),
-    c: grams(food.carbs_g),
+export function fillValuesFrom(food: AiFood): { kcal: string } & FillInputs {
+  const numbers = fillNumbersFrom(food)
+  const values: { kcal: string } & FillInputs = {
+    kcal: String(numbers.kcal),
+    p: String(numbers.protein),
+    f: String(numbers.fat),
+    c: String(numbers.carbs),
   }
+  if (numbers.fiber !== undefined) values.fi = String(numbers.fiber)
+  if (numbers.sugar !== undefined) values.su = String(numbers.sugar)
+  if (numbers.saturatedFat !== undefined) {
+    values.sf = String(numbers.saturatedFat)
+  }
+  if (numbers.salt !== undefined) values.sa = String(numbers.salt)
+  return values
 }
+
+type FillInputs = Record<"p" | "f" | "c", string> &
+  Partial<Record<NutrientKey, string>>
 
 /**
  * An AI fill as Entry numbers, same rounding as the add-card strings: kcal a
- * whole number, macro grams at most one decimal.
+ * whole number, macro grams at most one decimal, salt two.
  */
 export function fillNumbersFrom(food: AiFood): {
   kcal: number
   protein: number
   fat: number
   carbs: number
-} {
+} & NutrientAmounts {
   const grams = (n: number) => Math.round(n * 10) / 10
-  return {
+  const out: ReturnType<typeof fillNumbersFrom> = {
     kcal: Math.round(food.calories),
     protein: grams(food.protein_g),
     fat: grams(food.fat_g),
     carbs: grams(food.carbs_g),
   }
+  for (const e of EXTRA_FIELDS) {
+    const n = food[AI_EXTRAS[e].wire]
+    if (n !== undefined)
+      out[e] = e === "salt" ? Math.round(n * 100) / 100 : grams(n)
+  }
+  return out
 }
 
 /**
@@ -287,15 +366,19 @@ export function fillNumbersFrom(food: AiFood): {
 export function entryFillFrom(
   known: KnownNutrients,
   food: AiFood,
-  doubts: ReadonlySet<FormFlag>
+  doubts: ReadonlySet<FormFlag>,
+  extras: readonly AiExtra[] = []
 ): EntryAiFill {
-  const fillable = fillableFrom(known)
+  const fillable = fillableFrom(known, extras)
   const numbers = fillNumbersFrom(food)
   const fill: EntryAiFill = {}
   if (fillable.has("kcal")) fill.kcal = numbers.kcal
   if (fillable.has("p")) fill.protein = numbers.protein
   if (fillable.has("f")) fill.fat = numbers.fat
   if (fillable.has("c")) fill.carbs = numbers.carbs
+  for (const e of extras) {
+    if (known[e] === undefined && numbers[e] !== undefined) fill[e] = numbers[e]
+  }
   const standing = new Set([...doubts].filter((f) => fillable.has(f)))
   const flagged = flaggedFieldsFrom(standing)
   if (flagged.length > 0) fill.flagged = flagged
@@ -308,13 +391,7 @@ export function entryFillFrom(
  * Entry's Flagged values finally get their review surface (#53).
  */
 export function formFlagsFrom(flagged?: FlaggableField[]): Set<FormFlag> {
-  const byField: Record<FlaggableField, FormFlag> = {
-    kcal: "kcal",
-    protein: "p",
-    fat: "f",
-    carbs: "c",
-  }
-  return new Set((flagged ?? []).map((field) => byField[field]))
+  return new Set((flagged ?? []).map((field) => FLAG_BY_NUTRIENT[field]))
 }
 
 /**
@@ -373,6 +450,7 @@ const UNCERTAIN_FIELDS: readonly AiUncertainField[] = [
   "protein_g",
   "carbs_g",
   "fat_g",
+  ...EXTRA_FIELDS.map((e) => AI_EXTRAS[e].wire),
 ]
 
 function parseUncertainFields(raw: unknown): AiUncertainField[] {
@@ -400,7 +478,7 @@ function parseFood(raw: unknown): AiFood | null {
   ) {
     return null
   }
-  return {
+  const food: AiFood = {
     label: data.label,
     servingText: data.servingText,
     grams,
@@ -409,4 +487,11 @@ function parseFood(raw: unknown): AiFood | null {
     carbs_g,
     fat_g,
   }
+  // A missing extra leaves its field blank; it never costs the user the fill.
+  for (const e of EXTRA_FIELDS) {
+    const { wire } = AI_EXTRAS[e]
+    const amount = data[wire]
+    if (isAmount(amount)) food[wire] = amount
+  }
+  return food
 }

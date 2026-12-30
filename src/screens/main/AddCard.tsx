@@ -36,7 +36,7 @@ import {
   type EntryDraft,
   type MacroInputs,
 } from "./fields"
-import { isAiFilled, NUTRIENTS } from "./macros"
+import { extrasToFill, isAiFilled, NUTRIENTS } from "./macros"
 import { MacroChips, MacroInputPill, MacroInputRow } from "./MacroPills"
 import {
   aiZoneStateOf,
@@ -102,14 +102,15 @@ export function AddCard({
     row: string
   } | null>(null)
   const curation = useProductCuration(uid ?? null)
-  // The fields typed by hand in this draft: an AI fill has no fiber, sugar,
-  // saturated fat or salt to offer, so it leaves a typed one standing.
+  // The fields typed by hand in this draft: a nutrient the AI fill has no
+  // value for keeps what was typed.
   const [typed, setTyped] = React.useState<ReadonlySet<NutrientKey>>(new Set())
   const { flags, setFlags, acceptFlag } = useFormFlags()
   const ai = useAiFill({
     uid,
+    extras: extrasToFill(tracked),
     // An add-card fill overwrites the whole draft: every number, the 'ai'
-    // provenance, and the flag set. The nutrients it doesn't estimate go
+    // provenance, and the flag set. The nutrients it doesn't return go
     // blank unless they were typed: they may be left from another food.
     apply: (food, newFlags) => {
       const { kcal, ...values } = fillValuesFrom(food)

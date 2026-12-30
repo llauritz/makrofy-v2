@@ -47,8 +47,8 @@ describe("the choice", () => {
 })
 
 describe("the marks", () => {
-  it("give every nutrient its own letter and colour", () => {
-    expect(new Set(NUTRIENTS.map((m) => m.letter)).size).toBe(NUTRIENTS.length)
+  it("give every nutrient one letter and its own colour", () => {
+    expect(NUTRIENTS.every((m) => m.letter.length === 1)).toBe(true)
     expect(new Set(NUTRIENTS.map((m) => m.mark)).size).toBe(NUTRIENTS.length)
   })
 })

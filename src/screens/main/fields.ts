@@ -1,5 +1,5 @@
 import type { EntryNutrients, FlaggableField } from "@/data/entries"
-import type { KnownNutrients } from "@/lib/macro-fill"
+import type { AiExtra, KnownNutrients } from "@/lib/macro-fill"
 import type { NutrientAmounts, NutrientKey } from "@/lib/nutrients"
 import { MACROS, NUTRIENTS, type Macro } from "./macros"
 
@@ -61,17 +61,23 @@ export function parseMacros(inputs: MacroInputs): NutrientAmounts {
  * The values the form actually holds, as what an editor AI fill anchors to
  * and must not overwrite (#53). kcal 0 or blank reads as unknown (the
  * dashed-row rule); a typed 0-gram macro is a logged value and stays known.
- * P/F/C only: an AI fill neither reads nor writes the other nutrients.
+ * An extra is only known to a fill that asks for it.
  */
 export function knownFromInputs(
   kcal: string,
-  macros: Pick<MacroInputs, "p" | "f" | "c">
+  macros: Partial<MacroInputs>,
+  extras: readonly AiExtra[] = []
 ): KnownNutrients {
   const known: KnownNutrients = {}
   const kcalValue = parseOptional(kcal)
   if (kcalValue !== undefined && kcalValue !== 0) known.kcal = kcalValue
-  for (const m of MACROS) {
-    const value = parseOptional(macros[m.key])
+  const asked = NUTRIENTS.filter(
+    (m) =>
+      MACROS.some((macro) => macro.key === m.key) ||
+      (extras as readonly string[]).includes(m.field)
+  )
+  for (const m of asked) {
+    const value = parseOptional(macros[m.key] ?? "")
     if (value !== undefined) known[m.field] = value
   }
   return known
