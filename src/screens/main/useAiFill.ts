@@ -17,6 +17,7 @@ import {
   flagsFromUncertain,
   followUpPrompt,
   interpretationOf,
+  type AiExtra,
   type AiFood,
   type FormFlag,
 } from "@/lib/macro-fill"
@@ -55,10 +56,13 @@ export const FLAGGED_OUTLINE =
 
 export function useAiFill({
   uid,
+  extras,
   apply,
 }: {
   /** The identity behind the surface (Guests count, spec § AI macro-fill). */
   uid: string | null
+  /** The tracked nutrients to ask for beside P/F/C (extrasToFill). */
+  extras: readonly AiExtra[]
   /** Land a fill on the surface: write its values and stand up its flags. */
   apply: (food: AiFood, flags: ReadonlySet<FormFlag>) => void
 }) {
@@ -150,7 +154,7 @@ export function useAiFill({
       // fill counts once, its clarifying answer only as a call (ADR 0013).
       // A failed call still hit the service, so it counts too.
       if (cycleId !== null) recordAiCall(db, uid, cycleId, { fill: !final })
-      const reply = await fillMacros(prompt, final)
+      const reply = await fillMacros(prompt, final, extras)
       if (cycleId !== null && reply?.attribution != null) {
         recordGrounded(db, uid, cycleId)
       }

@@ -27,6 +27,10 @@ _Avoid_: confidence, completeness, quality
 The daily calorie (and optional macro) target the progress ring measures against. Set once at onboarding, editable after.
 _Avoid_: target, budget
 
+**Tracked nutrients**:
+The one to four nutrients the app shows beside calories, chosen in Settings from protein, fat, carbs, fiber, sugar, saturated fat and salt; protein, fat and carbs until chosen. A display choice: untracking a nutrient hides its logged values, never deletes them (ADR 0018).
+_Avoid_: macros (only protein, fat and carbs are macros; salt is a mineral), custom fields
+
 **Guest**:
 A user who hasn't signed in. The app is fully usable as a Guest; signing in later keeps everything logged.
 _Avoid_: anonymous user (auth-implementation term)

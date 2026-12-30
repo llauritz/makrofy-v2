@@ -1,8 +1,13 @@
 import type { Entry } from "@/data/entries"
+import {
+  NUTRIENT_FIELDS,
+  type NutrientAmounts,
+  type NutrientField,
+} from "@/lib/nutrients"
 
 // summarize reads only the nutrient fields, so both live Entries and lighter
 // rows satisfy it.
-type Nutrients = Pick<Entry, "kcal" | "protein" | "fat" | "carbs">
+type Nutrients = Pick<Entry, "kcal"> & NutrientAmounts
 
 export interface DaySummary {
   /** Total kcal logged for the Day. */
@@ -16,7 +21,7 @@ export interface DaySummary {
   /** Consumed as a rounded % of Goal; 0 (never NaN) when no Goal is set. */
   pctOfGoal: number
   /** Summed grams, decimals preserved. */
-  totals: { protein: number; fat: number; carbs: number }
+  totals: Record<NutrientField, number>
 }
 
 /** Reduce a Day's Entries against the Goal for the floating summary card. */
@@ -24,13 +29,13 @@ export function summarize(
   entries: readonly Nutrients[],
   goalKcal: number,
 ): DaySummary {
-  const totals = { protein: 0, fat: 0, carbs: 0 }
+  const totals = Object.fromEntries(
+    NUTRIENT_FIELDS.map((field) => [field, 0])
+  ) as Record<NutrientField, number>
   let consumed = 0
   for (const e of entries) {
     consumed += e.kcal
-    totals.protein += e.protein ?? 0
-    totals.fat += e.fat ?? 0
-    totals.carbs += e.carbs ?? 0
+    for (const field of NUTRIENT_FIELDS) totals[field] += e[field] ?? 0
   }
 
   const remaining = goalKcal - consumed

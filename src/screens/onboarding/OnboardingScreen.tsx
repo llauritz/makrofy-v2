@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { FADE_IN, FADE_OUT } from "@/screens/main/anim"
 import { AddCard } from "@/screens/main/AddCard"
 import { AnimatedWordmark } from "@/screens/main/AnimatedWordmark"
+import { EMPTY_MACROS } from "@/screens/main/fields"
 import { NeedSheet } from "./NeedSheet"
 
 // First run (#35): two steps. Welcome opens with the app's animated wordmark
@@ -217,7 +218,7 @@ function WelcomeStep({ onNext }: { onNext: () => void }) {
           demo={{
             label: t.onboarding.exampleLabel,
             kcal: "120",
-            macros: { p: "5", f: "10", c: "" },
+            macros: { ...EMPTY_MACROS, p: "5", f: "10" },
           }}
         />
       </div>

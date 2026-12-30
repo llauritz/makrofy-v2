@@ -32,7 +32,13 @@ import {
 } from "@/data/entries"
 import { listenToGoal, type Goal, type GoalStatus } from "@/data/goal"
 import { listenToOverlays } from "@/data/products"
+import { listenToTracked } from "@/data/tracked"
 import { auth, db } from "@/lib/firebase"
+import {
+  normalizeTracked,
+  pickNutrients,
+  type NutrientField,
+} from "@/lib/nutrients"
 import {
   resolveSyncStatus,
   revealDelayMs,
@@ -259,6 +265,22 @@ export function useGoal(uid: string | null): Goal | null {
 }
 
 /**
+ * The nutrients the user tracks (ADR 0018), the default three until they
+ * choose. Seeded from the mirror so a launch paints the right fields at once.
+ */
+export function useTracked(uid: string | null): readonly NutrientField[] {
+  const [tracked, setTracked] = React.useState<readonly NutrientField[]>(() => {
+    const mirror = readBootMirror()
+    return normalizeTracked(mirror?.uid === uid ? mirror?.tracked : undefined)
+  })
+  React.useEffect(() => {
+    if (!uid) return
+    return listenToTracked(db, uid, setTracked)
+  }, [uid])
+  return tracked
+}
+
+/**
  * The Goal's load status, for the first-run gate (src/screens/onboarding
  * /gate.ts). `useGoal` collapses "haven't heard yet" and "no Goal" into null;
  * onboarding must tell them apart so a returning user never flashes the goal
@@ -372,9 +394,7 @@ function toHistoryEntry(entry: Entry): HistoryEntry {
   return {
     label: entry.label,
     kcal: entry.kcal,
-    protein: entry.protein,
-    fat: entry.fat,
-    carbs: entry.carbs,
+    ...pickNutrients(entry),
     createdAtMs: entry.createdAt.toMillis(),
   }
 }

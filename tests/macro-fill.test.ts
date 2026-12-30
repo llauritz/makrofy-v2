@@ -21,6 +21,8 @@ import {
   knownFromEntry,
   parseMacroFillResponse,
   promptFrom,
+  SYSTEM_PROMPT,
+  systemPromptFor,
 } from "@/lib/macro-fill"
 
 // The research note's worked example for the confident tier ("10g butter").
@@ -384,9 +386,9 @@ describe("fillableFrom", () => {
   })
 
   it("is empty when everything is already filled", () => {
-    expect(
-      fillableFrom({ kcal: 350, protein: 12, fat: 5, carbs: 30 })
-    ).toEqual(new Set())
+    expect(fillableFrom({ kcal: 350, protein: 12, fat: 5, carbs: 30 })).toEqual(
+      new Set()
+    )
   })
 })
 
@@ -405,9 +407,9 @@ describe("promptFrom", () => {
   })
 
   it("lists several known values in kcal, protein, fat, carbs order", () => {
-    expect(
-      promptFrom("smoothie", { carbs: 30, kcal: 320, protein: 12 })
-    ).toBe("smoothie (320 kcal, 12 g protein, 30 g carbs)")
+    expect(promptFrom("smoothie", { carbs: 30, kcal: 320, protein: 12 })).toBe(
+      "smoothie (320 kcal, 12 g protein, 30 g carbs)"
+    )
   })
 })
 
@@ -482,5 +484,72 @@ describe("formFlagsFrom", () => {
 
   it("is empty for an Entry with no flags", () => {
     expect(formFlagsFrom(undefined)).toEqual(new Set())
+  })
+})
+
+// The nutrients beside P/F/C that a user can track (ADR 0018). The model is
+// asked only for the tracked ones; everything above holds with none.
+describe("tracked extras", () => {
+  const cheese = {
+    label: "Cheddar",
+    servingText: "40 g",
+    grams: 40,
+    calories: 161,
+    protein_g: 9.2,
+    carbs_g: 1.2,
+    fat_g: 13.3,
+  }
+
+  it("leaves the prompt alone when none are tracked", () => {
+    expect(systemPromptFor([])).toBe(SYSTEM_PROMPT)
+  })
+
+  it("asks only for the tracked ones, after today's prompt", () => {
+    const prompt = systemPromptFor(["fiber", "salt"])
+    expect(prompt.startsWith(SYSTEM_PROMPT)).toBe(true)
+    expect(prompt).toContain("fiber_g")
+    expect(prompt).toContain("salt_g")
+    expect(prompt).not.toContain("sugar_g")
+  })
+
+  it("reads them, and drops a missing or impossible one without failing", () => {
+    const result = parseMacroFillResponse(
+      JSON.stringify({
+        status: "unsure",
+        food: { ...cheese, salt_g: 0.65, sugar_g: -1 },
+        uncertainFields: ["salt_g"],
+      })
+    )
+    expect(result).toEqual({
+      status: "unsure",
+      food: { ...cheese, salt_g: 0.65 },
+      uncertainFields: ["salt_g"],
+    })
+  })
+
+  it("keeps two decimals of salt and one of the others", () => {
+    const food = { ...cheese, salt_g: 0.654, saturated_fat_g: 7.56 }
+    expect(fillValuesFrom(food)).toMatchObject({ sa: "0.65", sf: "7.6" })
+    expect(fillValuesFrom(food)).not.toHaveProperty("fi")
+  })
+
+  it("fills a blank one, keeps a logged one, and flags only what it wrote", () => {
+    const extras = ["saturatedFat", "salt"] as const
+    const known = knownFromEntry({ kcal: 0, salt: 0.7 }, extras)
+    expect(known).toEqual({ salt: 0.7 })
+    expect(promptFrom("cheddar", known)).toContain("0.7 g salt")
+    const fill = entryFillFrom(
+      known,
+      { ...cheese, saturated_fat_g: 7.5, salt_g: 0.65 },
+      new Set(["sf", "sa"] as const),
+      extras
+    )
+    expect(fill).toMatchObject({ saturatedFat: 7.5 })
+    expect(fill).not.toHaveProperty("salt")
+    expect(fill.flagged).toEqual(["saturatedFat"])
+  })
+
+  it("ignores a logged one the fill doesn't ask for", () => {
+    expect(knownFromEntry({ kcal: 0, salt: 0.7 })).toEqual({})
   })
 })

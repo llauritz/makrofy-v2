@@ -7,6 +7,12 @@
 // tests/suggestions.test.ts).
 
 import {
+  mapNutrients,
+  pickNutrients,
+  roundAmount,
+  type NutrientAmounts,
+} from "./nutrients"
+import {
   parseLabel,
   type ParsedLabel,
   type Quantity,
@@ -27,11 +33,8 @@ const DAY_MS = 86_400_000
  * logged — the shape an Entry carries, a Reading's per-unit rate reuses, and
  * a Suggestion row displays and fills.
  */
-export interface Nutrients {
+export interface Nutrients extends NutrientAmounts {
   kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
 }
 
 /**
@@ -380,16 +383,12 @@ function applyPin(
 // the numbers are the rate scaled back up to it, and the log time freshens to
 // the edit so the Reading sorts as the freshest of its vote count.
 function rewriteVoter(v: Voter, rate: Rate, atMs: number): Voter {
-  const up = (n: number | undefined) =>
-    n === undefined ? undefined : n * v.quantity.value
   return {
     quantity: v.quantity,
     entry: {
       label: v.entry.label,
       kcal: rate.kcal * v.quantity.value,
-      protein: up(rate.protein),
-      fat: up(rate.fat),
-      carbs: up(rate.carbs),
+      ...mapNutrients(rate, (n) => n * v.quantity.value),
       createdAtMs: atMs,
     },
   }
@@ -403,9 +402,7 @@ function syntheticVoter(rate: Rate, atMs: number, label: string): Voter {
     entry: {
       label,
       kcal: rate.kcal,
-      protein: rate.protein,
-      fat: rate.fat,
-      carbs: rate.carbs,
+      ...pickNutrients(rate),
       createdAtMs: atMs,
     },
   }
@@ -428,24 +425,18 @@ function deriveReadings(voters: Voter[]): Reading[] {
       home.votes += 1
       continue
     }
-    const perUnit = (n: number | undefined) =>
-      n === undefined ? undefined : n / v.quantity.value
     readings.push({
       votes: 1,
       rate: {
         kcal: rate,
-        protein: perUnit(v.entry.protein),
-        fat: perUnit(v.entry.fat),
-        carbs: perUnit(v.entry.carbs),
+        ...mapNutrients(v.entry, (n) => n / v.quantity.value),
       },
       base: {
         label: v.entry.label,
         quantityRaw: v.quantity.raw,
         quantityValue: v.quantity.value,
         kcal: v.entry.kcal,
-        protein: v.entry.protein,
-        fat: v.entry.fat,
-        carbs: v.entry.carbs,
+        ...pickNutrients(v.entry),
         createdAtMs: v.entry.createdAtMs,
       },
     })
@@ -632,9 +623,7 @@ function productRows(
         label: typedLabel ?? e.label,
         useCount: product.useCount,
         kcal: e.kcal,
-        protein: e.protein,
-        fat: e.fat,
-        carbs: e.carbs,
+        ...pickNutrients(e),
       },
     ]
   }
@@ -647,23 +636,17 @@ function productRows(
         label: r.base.label,
         useCount: r.votes,
         kcal: r.base.kcal,
-        protein: r.base.protein,
-        fat: r.base.fat,
-        carbs: r.base.carbs,
+        ...pickNutrients(r.base),
       }
     }
     const v = typed.kind === product.kind ? typed.value : typed.numeral
-    const scale = (n: number | undefined) =>
-      n === undefined ? undefined : Math.round(n * v * 10) / 10
     return {
       key,
       productKey: product.key,
       label: typedLabel ?? product.label,
       useCount: r.votes,
       kcal: Math.round(r.rate.kcal * v),
-      protein: scale(r.rate.protein),
-      fat: scale(r.rate.fat),
-      carbs: scale(r.rate.carbs),
+      ...mapNutrients(r.rate, (n, field) => roundAmount(n * v, field)),
       hint: `${r.base.quantityRaw} · ${r.base.kcal}`,
     }
   })

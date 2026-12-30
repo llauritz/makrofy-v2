@@ -46,6 +46,16 @@
     --macro-f-text: #b67705;
     --macro-c-text: #c03b2e;
     --macro-f-wash: 1.25;
+    /* The nutrients a user can track beside or instead of P/F/C: fiber
+       purple, sugar pink, saturated fat green, salt light blue. */
+    --macro-fi: #8a3db8;
+    --macro-su: #d8408f;
+    --macro-sf: #4b9a4f;
+    --macro-sa: #1597cb;
+    --macro-fi-text: #8a3db8;
+    --macro-su-text: #d8408f;
+    --macro-sf-text: #4b9a4f;
+    --macro-sa-text: #1597cb;
 }
 
 .dark {
@@ -75,6 +85,14 @@
     --macro-f-text: #d5a140;
     --macro-c-text: #e07d6e;
     --macro-f-wash: 1;
+    --macro-fi: #b98af0;
+    --macro-su: #f08cc0;
+    --macro-sf: #86c680;
+    --macro-sa: #5fcdf2;
+    --macro-fi-text: #b98af0;
+    --macro-su-text: #f08cc0;
+    --macro-sf-text: #86c680;
+    --macro-sa-text: #5fcdf2;
 }
 
 @theme inline {

@@ -14,19 +14,17 @@
 import type { CoverageLevel } from "@/data/days"
 import type { EntrySource, FlaggableField, MealType } from "@/data/entries"
 import type { Goal } from "@/data/goal"
+import type { NutrientAmounts, NutrientField } from "@/lib/nutrients"
 import type { ProductOverlay } from "@/lib/suggestions"
 
 export const BACKUP_FORMAT = "yaffle/2"
 
 /** An Entry as it travels in a backup: the stored doc plus its id, Timestamps flattened to epoch ms. */
-export interface BackupEntry {
+export interface BackupEntry extends NutrientAmounts {
   id: string
   date: string
   label: string
   kcal: number
-  protein?: number
-  fat?: number
-  carbs?: number
   mealType: MealType
   source: EntrySource
   flagged?: FlaggableField[]
@@ -51,6 +49,8 @@ export interface BackupFile {
   entries: BackupEntry[]
   days: BackupDay[]
   overlays: ProductOverlay[]
+  /** Absent in files from before the choice existed, or when none was made. */
+  trackedNutrients?: NutrientField[]
 }
 
 /** A file that isn't a yaffle/2 backup — surfaced to the user as "not a valid backup". */
@@ -103,6 +103,9 @@ export function parseBackup(text: string): BackupFile {
     entries: obj.entries as BackupEntry[],
     days: obj.days as BackupDay[],
     overlays: obj.overlays as ProductOverlay[],
+    ...(Array.isArray(obj.trackedNutrients) && {
+      trackedNutrients: obj.trackedNutrients as NutrientField[],
+    }),
   }
 }
 

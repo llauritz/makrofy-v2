@@ -3,12 +3,14 @@ import { Plus } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 
 import { AiSparkle } from "@/components/AiSparkle"
+import { useTrackedNutrients } from "@/components/tracked-nutrients"
 import { Squircle } from "@/components/ui/squircle"
 import type { EntrySource } from "@/data/entries"
 import { useProductCuration } from "@/data/useProductCuration"
 import { sameKindOthers } from "@/lib/glossary"
 import { useI18n } from "@/lib/i18n/useI18n"
 import { fillValuesFrom, flaggedFieldsFrom } from "@/lib/macro-fill"
+import type { NutrientKey } from "@/lib/nutrients"
 import {
   advanceSuggestions,
   EMPTY_INDEX,
@@ -27,14 +29,15 @@ import { FadeSwap } from "./FadeSwap"
 import { SPRING } from "./anim"
 import {
   EMPTY_MACROS,
+  keepInputs,
   macroInputsFrom,
   parseMacros,
   parseOptional,
   type EntryDraft,
   type MacroInputs,
 } from "./fields"
-import { MACROS } from "./macros"
-import { MacroChips, MacroInputPill } from "./MacroPills"
+import { extrasToFill, isAiFilled, NUTRIENTS } from "./macros"
+import { MacroChips, MacroInputPill, MacroInputRow } from "./MacroPills"
 import {
   aiZoneStateOf,
   FLAGGED_OUTLINE,
@@ -43,8 +46,8 @@ import {
   useFormFlags,
 } from "./useAiFill"
 
-// Label + kcal on top, tinted P/F/C gram pills + ink Add below, and — inside
-// the same card, below the pills — the response zone that hosts history
+// Label + kcal on top, tinted gram pills for the tracked nutrients + ink Add
+// below, and — inside the same card, below the pills — the response zone that hosts history
 // Suggestions (spec § Add flow, issues #18/#37) and every AI surface (#21).
 // Only Add commits: a Suggestion tap and an AI fill both write into the form
 // (source 'history' / 'ai') and never the day log. The AI fills numbers only,
@@ -79,6 +82,7 @@ export function AddCard({
   demo?: AddCardDemo
 }) {
   const { t } = useI18n()
+  const tracked = useTrackedNutrients()
   const [label, setLabel] = React.useState(demo?.label ?? "")
   const [kcal, setKcal] = React.useState(demo?.kcal ?? "")
   const [macros, setMacros] = React.useState(demo?.macros ?? EMPTY_MACROS)
@@ -98,15 +102,26 @@ export function AddCard({
     row: string
   } | null>(null)
   const curation = useProductCuration(uid ?? null)
+  // The fields typed by hand in this draft: a nutrient the AI fill has no
+  // value for keeps what was typed.
+  const [typed, setTyped] = React.useState<ReadonlySet<NutrientKey>>(new Set())
   const { flags, setFlags, acceptFlag } = useFormFlags()
   const ai = useAiFill({
     uid,
+    extras: extrasToFill(tracked),
     // An add-card fill overwrites the whole draft: every number, the 'ai'
-    // provenance, and the flag set.
+    // provenance, and the flag set. The nutrients it doesn't return go
+    // blank unless they were typed: they may be left from another food.
     apply: (food, newFlags) => {
-      const values = fillValuesFrom(food)
-      setKcal(values.kcal)
-      setMacros({ p: values.p, f: values.f, c: values.c })
+      const { kcal, ...values } = fillValuesFrom(food)
+      setKcal(kcal)
+      setMacros((prev) => ({
+        ...keepInputs(
+          prev,
+          NUTRIENTS.filter((m) => typed.has(m.key))
+        ),
+        ...values,
+      }))
       setSource("ai")
       setFlags(newFlags)
     },
@@ -144,6 +159,7 @@ export function AddCard({
     setLabel("")
     setKcal("")
     setMacros(EMPTY_MACROS)
+    setTyped(new Set())
     setSource("manual")
     setSuggestions(EMPTY_SUGGESTIONS)
     setCuratingKey(null)
@@ -169,8 +185,11 @@ export function AddCard({
 
   // Every label edit re-runs the sticky word-by-word search and drops any
   // 'history'/'ai' provenance — the user is describing their own food now.
+  // Values for nutrients that aren't on screen go too: a stale one would be
+  // logged without anyone seeing it.
   const onLabelChange = (value: string) => {
     setLabel(value)
+    if (source !== "manual") setMacros((prev) => keepInputs(prev, tracked))
     setSource("manual")
     setSuggestions((prev) => advanceSuggestions(prev, value, index))
     setCuratingKey(null)
@@ -191,6 +210,7 @@ export function AddCard({
     setLabel(row.label)
     setKcal(String(row.kcal))
     setMacros(macroInputsFrom(row))
+    setTyped(new Set())
     setSource("history")
     setSuggestions(EMPTY_SUGGESTIONS)
     setCuratingKey(null)
@@ -224,7 +244,9 @@ export function AddCard({
     }
   }
 
-  const zoneState = aiZoneStateOf(ai, flags.size > 0)
+  // The "tap a dashed value" help only makes sense for a field on screen.
+  const anyFlagged = flags.has("kcal") || tracked.some((m) => flags.has(m.key))
+  const zoneState = aiZoneStateOf(ai, anyFlagged)
 
   const curating =
     curatingKey === null
@@ -315,23 +337,26 @@ export function AddCard({
           </Squircle>
         </div>
         <div className="mt-2.5 flex items-center gap-2">
-          {MACROS.map((m) => (
-            <MacroInputPill
-              key={m.key}
-              macro={m}
-              className={
-                (flags.has(m.key) ? FLAGGED_OUTLINE : "") +
-                (thinking ? " animate-pulse" : "")
-              }
-              value={macros[m.key]}
-              onChange={(e) =>
-                setMacros((prev) => ({ ...prev, [m.key]: e.target.value }))
-              }
-              onKeyDown={onKeyDown}
-              onFocus={acceptFlag(m.key)}
-              aria-label={t.macros.grams(t.macros[m.field])}
-            />
-          ))}
+          <MacroInputRow>
+            {(m) => (
+              <MacroInputPill
+                key={m.key}
+                macro={m}
+                className={
+                  (flags.has(m.key) ? FLAGGED_OUTLINE : "") +
+                  (thinking && isAiFilled(m) ? " animate-pulse" : "")
+                }
+                value={macros[m.key]}
+                onChange={(e) => {
+                  setMacros((prev) => ({ ...prev, [m.key]: e.target.value }))
+                  setTyped((prev) => new Set(prev).add(m.key))
+                }}
+                onKeyDown={onKeyDown}
+                onFocus={acceptFlag(m.key)}
+                aria-label={t.macros.grams(t.macros[m.field])}
+              />
+            )}
+          </MacroInputRow>
           <motion.button
             type="button"
             onClick={submit}

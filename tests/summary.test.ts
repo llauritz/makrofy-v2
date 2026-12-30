@@ -13,6 +13,9 @@ const row = (kcal: number, protein?: number, fat?: number, carbs?: number) => ({
   carbs,
 })
 
+// The nutrients beyond the three macros (ADR 0018), when none were logged.
+const NO_EXTRAS = { fiber: 0, sugar: 0, saturatedFat: 0, salt: 0 }
+
 describe("summarize", () => {
   it("reports an empty Day as nothing consumed, all of the Goal remaining", () => {
     const s = summarize([], 2000)
@@ -24,7 +27,7 @@ describe("summarize", () => {
       isOver: false,
       pctOfGoal: 0,
     })
-    expect(s.totals).toEqual({ protein: 0, fat: 0, carbs: 0 })
+    expect(s.totals).toEqual({ ...NO_EXTRAS, protein: 0, fat: 0, carbs: 0 })
   })
 
   it("sums kcal and reports what's left when under the Goal", () => {
@@ -58,7 +61,7 @@ describe("summarize", () => {
       [row(320, 12, 7, 54), row(90), row(540, 38)], // kcal-only + protein-only
       2000,
     )
-    expect(s.totals).toEqual({ protein: 50, fat: 7, carbs: 54 })
+    expect(s.totals).toEqual({ ...NO_EXTRAS, protein: 50, fat: 7, carbs: 54 })
   })
 
   it("keeps decimal macro grams — no truncation", () => {

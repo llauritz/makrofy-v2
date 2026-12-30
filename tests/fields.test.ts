@@ -3,7 +3,15 @@
 // editor anchors to and must not overwrite (#53). Pure, no Firebase.
 import { describe, expect, it } from "vitest"
 
-import { knownFromInputs } from "@/screens/main/fields"
+import { knownFromInputs, parseOptional } from "@/screens/main/fields"
+
+describe("parseOptional", () => {
+  it("reads a comma as the decimal separator", () => {
+    expect(parseOptional("0,8")).toBe(0.8)
+    expect(parseOptional("12.5")).toBe(12.5)
+    expect(parseOptional("1,2,3")).toBeUndefined()
+  })
+})
 
 describe("knownFromInputs", () => {
   it("knows nothing from blank fields", () => {

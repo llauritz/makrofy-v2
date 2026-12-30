@@ -15,7 +15,9 @@ import { Timestamp, type Firestore } from "firebase/firestore"
 import { listenToCoverage, type CoverageLevel } from "@/data/days"
 import { listenToAllEntries, listenToDay, type Entry } from "@/data/entries"
 import { listenToGoal, type Goal } from "@/data/goal"
+import { listenToTracked } from "@/data/tracked"
 import { localDay } from "@/lib/day"
+import type { NutrientField } from "@/lib/nutrients"
 
 // Version the key: a schema change ships as v2 and old mirrors simply read as
 // absent (one splashed launch), never as a parse hazard.
@@ -39,6 +41,8 @@ export interface BootMirror {
   loggedDays?: string[]
   /** `day`'s Coverage label; null when unlabelled, absent in older mirrors. */
   coverage?: CoverageLevel | null
+  /** The tracked nutrients (ADR 0018); absent in older mirrors. */
+  tracked?: readonly NutrientField[]
 }
 
 // Timestamps don't survive JSON; they cross as millis and revive on read.
@@ -89,6 +93,7 @@ export function readBootMirror(
       // just seeds no dots / no label.
       ...(Array.isArray(stored.loggedDays) && { loggedDays: stored.loggedDays }),
       ...(stored.coverage !== undefined && { coverage: stored.coverage }),
+      ...(Array.isArray(stored.tracked) && { tracked: stored.tracked }),
     }
   } catch {
     return null
@@ -114,8 +119,8 @@ function writeMirror(store: MirrorStore, mirror: BootMirror): void {
 }
 
 /**
- * Keep the mirror fresh: follow the identity, and per uid hold a Goal, an
- * all-Entries (for the logged-day dots) and a today's-Day listener, writing the
+ * Keep the mirror fresh: follow the identity, and per uid hold a Goal, a
+ * tracked-nutrients, an all-Entries (for the logged-day dots) and a today's-Day listener, writing the
  * mirror on every change. Each query duplicates one the UI already holds, so
  * the SDK serves them from the same cache and server streams — the mirror adds
  * no reads.
@@ -204,6 +209,9 @@ export function startBootMirror(
       writeMirror(store, mirror)
     }
     const stopGoal = listenToGoal(db, user.uid, (goal) => write({ goal }))
+    const stopTracked = listenToTracked(db, user.uid, (tracked) =>
+      write({ tracked }),
+    )
     const stopAll = listenToAllEntries(db, user.uid, (entries) => {
       const loggedDays = [...new Set(entries.map((e) => e.date))].sort()
       // Every Entry change lands here; only a change to the set itself is
@@ -212,6 +220,7 @@ export function startBootMirror(
     })
     stopProfile = () => {
       stopGoal()
+      stopTracked()
       stopAll()
     }
     followToday()

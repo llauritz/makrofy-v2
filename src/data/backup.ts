@@ -4,6 +4,7 @@ import { readAllDays, writeDays, type DayDoc } from "@/data/days"
 import { readAllEntries, writeEntries, type Entry } from "@/data/entries"
 import { readGoal, setGoal } from "@/data/goal"
 import { readAllOverlays, writeOverlays } from "@/data/products"
+import { readTracked, setTracked } from "@/data/tracked"
 import {
   BACKUP_FORMAT,
   diffEntries,
@@ -11,9 +12,11 @@ import {
   type BackupEntry,
   type BackupFile,
 } from "@/lib/backup"
+import { normalizeTracked, pickNutrients } from "@/lib/nutrients"
 
 // The export/import data layer (spec § Export / import, issue #24). Export reads
-// every user-authored collection — Entries (ADR 0003), Goal, the Coverage days
+// every user-authored collection — Entries (ADR 0003), Goal, the tracked
+// nutrients (ADR 0018), the Coverage days
 // sidecar (ADR 0006) and the Glossary curation overlay (ADR 0009) — into one
 // yaffle/2 file. Import writes it back through the normal module functions, so
 // the same listeners feed sync, typeahead and stats with no special-casing. The
@@ -31,11 +34,12 @@ export async function exportBackup(
   uid: string,
   exportedAtMs: number,
 ): Promise<BackupFile> {
-  const [entries, goal, days, overlays] = await Promise.all([
+  const [entries, goal, days, overlays, tracked] = await Promise.all([
     readAllEntries(db, uid),
     readGoal(db, uid),
     readAllDays(db, uid),
     readAllOverlays(db, uid),
+    readTracked(db, uid),
   ])
   return {
     format: BACKUP_FORMAT,
@@ -44,6 +48,7 @@ export async function exportBackup(
     entries: entries.map(entryToBackup),
     days: days.map(dayToBackup),
     overlays: [...overlays],
+    ...(tracked && { trackedNutrients: [...tracked] }),
   }
 }
 
@@ -89,7 +94,7 @@ export interface ImportResult {
 /**
  * Restore `file` into this profile. Entries union by id — only ids the profile
  * lacks are written, so a re-import never doubles and a locally-edited duplicate
- * is kept untouched. The Goal, Coverage labels and overlays are a deliberate
+ * is kept untouched. The Goal, tracked nutrients, Coverage labels and overlays are a deliberate
  * restore: incoming wins (setGoal replaces, writeDays / writeOverlays
  * overwrite). Writing through the normal modules means the live listeners pick
  * everything up for free.
@@ -109,6 +114,9 @@ export async function importBackup(
   await writeDays(db, uid, file.days.map(backupToDay))
   await writeOverlays(db, uid, file.overlays)
   if (file.goal !== null) setGoal(db, uid, file.goal)
+  if (file.trackedNutrients) {
+    setTracked(db, uid, normalizeTracked(file.trackedNutrients))
+  }
 
   return {
     importedEntries: newEntries.length,
@@ -140,10 +148,8 @@ function entryToBackup(entry: Entry): BackupEntry {
     source: entry.source,
     createdAtMs: entry.createdAt.toMillis(),
     updatedAtMs: entry.updatedAt.toMillis(),
+    ...pickNutrients(entry),
   }
-  if (entry.protein !== undefined) out.protein = entry.protein
-  if (entry.fat !== undefined) out.fat = entry.fat
-  if (entry.carbs !== undefined) out.carbs = entry.carbs
   if (entry.flagged !== undefined) out.flagged = entry.flagged
   return out
 }
@@ -158,10 +164,8 @@ function backupToEntry(backup: BackupEntry): Entry {
     source: backup.source,
     createdAt: Timestamp.fromMillis(backup.createdAtMs),
     updatedAt: Timestamp.fromMillis(backup.updatedAtMs),
+    ...pickNutrients(backup),
   }
-  if (backup.protein !== undefined) entry.protein = backup.protein
-  if (backup.fat !== undefined) entry.fat = backup.fat
-  if (backup.carbs !== undefined) entry.carbs = backup.carbs
   if (backup.flagged !== undefined) entry.flagged = backup.flagged
   return entry
 }

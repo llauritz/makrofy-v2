@@ -165,12 +165,17 @@ export const en = {
   },
 
   macros: {
-    // The macro names, keyed by the Entry field (ADR 0003). Used to build the
-    // per-input aria-labels ("Protein grams"); the P/F/C letters on chips are
-    // language-neutral and stay in the macro table (screens/main/macros.ts).
+    // The nutrient names, keyed by the Entry field (ADR 0003, 0018): the
+    // Settings choice, and the per-input aria-labels ("Protein grams"). The
+    // letters on chips (P, F, C, S) are the same in every language and
+    // stay in the macro table (screens/main/macros.ts).
     protein: "Protein",
     fat: "Fat",
     carbs: "Carbs",
+    fiber: "Fibre",
+    sugar: "Sugar",
+    saturatedFat: "Saturated fat",
+    salt: "Salt",
     grams: (macro: string) => `${macro} grams`,
   },
 
@@ -187,6 +192,10 @@ export const en = {
     exportImport: "Export / import",
     dailyGoal: "Daily goal",
     dailyGoalAria: "Daily calorie goal",
+    nutrients: "Tracked nutrients",
+    nutrientsCount: (chosen: string, max: string) => `${chosen} of ${max}`,
+    nutrientsNote:
+      "AI fill gives you protein, fat and carbs. You type in the others.",
     theme: "Theme",
     themeSystem: "System",
     themeLight: "Light",
@@ -218,7 +227,9 @@ export const en = {
       <>
         Tap <span className="font-medium text-foreground">Share</span> in the
         browser&rsquo;s toolbar. In Safari on iOS 26, open the{" "}
-        <span className="font-medium text-foreground">&middot;&middot;&middot;</span>{" "}
+        <span className="font-medium text-foreground">
+          &middot;&middot;&middot;
+        </span>{" "}
         menu first.
       </>
     ),
@@ -247,7 +258,7 @@ export const en = {
     importHint: "Restore",
     previewTitle: "Import backup",
     previewBody:
-      "Restores your goal, day coverage and food glossary, and adds any entries not already in your log.",
+      "Restores your goal, tracked nutrients, day coverage and food glossary, and adds any entries not already in your log.",
     newEntries: (count: string) => `${count} entries to add`,
     duplicatesSkipped: (count: string) => `${count} already logged — skipped`,
     confirm: "Import",

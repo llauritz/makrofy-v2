@@ -23,17 +23,18 @@ import { InstallAppEntry } from "@/pwa/InstallApp"
 import { ExportImport } from "@/screens/settings/ExportImport"
 import { PlanSetting } from "@/screens/settings/PlanSetting"
 import { SignInSetting } from "@/screens/settings/SignInSetting"
+import { TrackedNutrientsSetting } from "@/screens/settings/TrackedNutrientsSetting"
 
 /** A Settings row another surface can open the sheet onto, blinking. */
 export type SettingsHighlight = "signIn" | null
 
-// The real settings surface (#17): goal · glossary · theme · language, then the
+// The real settings surface (#17): goal · tracked nutrients · glossary · theme · language, then the
 // slots that fill in as their tickets land — sign-in (#19), install (#23, live
 // now) and export/import (#24). Self-contained like a screen: it reads and writes the
 // synced Goal and the device-local theme/language directly. Controlled by its
 // owner (MainScreen) so several affordances can open it — the header gear, the
-// header cloud, and the summary ring. The goal is the one synced
-// setting (ADR 0003); theme and language stay on the device.
+// header cloud, and the summary ring. The goal and the
+// tracked nutrients are synced (ADR 0003, 0018); theme and language stay on the device.
 export function SettingsSheet({
   open,
   onOpenChange,
@@ -63,6 +64,7 @@ export function SettingsSheet({
         </div>
 
         <GoalSetting />
+        <TrackedNutrientsSetting />
         {/* The Glossary is the app's second surface, not a footer link — it sits
             right under the goal, above the device-local theme/language prefs. */}
         <NavRow
@@ -137,7 +139,7 @@ function Field({
   )
 }
 
-// The daily calorie goal — the one synced setting, so an edit here shows up on
+// The daily calorie goal — a synced setting, so an edit here shows up on
 // every device (ADR 0003). The editor is keyed on the synced kcal so a change
 // from another device re-seeds the field by remounting it, no prop-syncing
 // effect. Edits commit on blur or Enter; a blank or invalid figure reverts to

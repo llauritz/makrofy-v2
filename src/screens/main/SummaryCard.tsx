@@ -1,12 +1,13 @@
 import { BarChart3 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 
+import { useTrackedNutrients } from "@/components/tracked-nutrients"
 import { Squircle } from "@/components/ui/squircle"
 import { useI18n } from "@/lib/i18n/useI18n"
+import { roundTotal } from "@/lib/nutrients"
 import { useAiCycleState } from "@/screens/paywall/Paywall"
 import { statsAvailable } from "@/screens/stats/access"
 import { SPRING } from "./anim"
-import { MACROS } from "./macros"
 import { MacroLetter } from "./MacroLetter"
 import type { DaySummary } from "./summary"
 
@@ -82,6 +83,10 @@ export function SummaryCard({
   onOpenStats: () => void
 }) {
   const { t, n } = useI18n()
+  const tracked = useTrackedNutrients()
+  // One line holds three totals beside the ring; four make two rows of two,
+  // which still fit within the ring's height, so the card doesn't grow.
+  const twoRows = tracked.length > 3
   const showStats = statsAvailable(useAiCycleState()?.cycle.plan)
   const headline = summary.isOver
     ? t.summary.over(n(summary.over))
@@ -137,11 +142,23 @@ export function SummaryCard({
             </AnimatePresence>
           </div>
           <div className="mt-2.5 border-t pt-2.5">
-            <Squircle asChild pill>
-              <div className="inline-flex items-center rounded-full bg-input p-1 text-xs tabular-nums">
-                {MACROS.map((m, i) => (
+            <Squircle
+              asChild
+              {...(twoRows ? { radius: "lg" } : { pill: true })}
+            >
+              <div
+                className={
+                  "items-center bg-input text-xs tabular-nums " +
+                  (twoRows
+                    ? "inline-grid grid-cols-[auto_auto] gap-y-1 px-1 py-1.5"
+                    : "inline-flex rounded-full p-1")
+                }
+              >
+                {tracked.map((m, i) => (
                   <span key={m.key} className="flex items-center">
-                    {i > 0 && <span className="h-3 w-px bg-border" />}
+                    {(twoRows ? i % 2 === 1 : i > 0) && (
+                      <span className="h-3 w-px bg-border" />
+                    )}
                     <span className="flex items-baseline gap-1 px-2.5">
                       <MacroLetter
                         macro={m}
@@ -151,7 +168,7 @@ export function SummaryCard({
                       />
                       <span className="sr-only">{t.macros[m.field]}</span>
                       <span className="font-medium">
-                        {n(Math.round(summary.totals[m.field]))}
+                        {n(roundTotal(summary.totals[m.field], m.field))}
                         {t.units.g}
                       </span>
                     </span>

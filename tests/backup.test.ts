@@ -57,6 +57,11 @@ describe("serialize / parse round-trip", () => {
     expect(parseBackup(serializeBackup(file))).toEqual(file)
   })
 
+  it("carries the tracked nutrients when a choice was made", () => {
+    const file = sampleFile({ trackedNutrients: ["protein", "salt"] })
+    expect(parseBackup(serializeBackup(file))).toEqual(file)
+  })
+
   it("tags the payload as yaffle/2", () => {
     expect(JSON.parse(serializeBackup(sampleFile())).format).toBe("yaffle/2")
   })

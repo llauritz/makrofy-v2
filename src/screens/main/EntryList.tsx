@@ -2,6 +2,7 @@ import { Utensils } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 
 import { AiSparkle } from "@/components/AiSparkle"
+import { useTrackedNutrients } from "@/components/tracked-nutrients"
 import { Squircle } from "@/components/ui/squircle"
 import type { Entry, EntryAiFill, EntryEdit } from "@/data/entries"
 import { useI18n } from "@/lib/i18n/useI18n"
@@ -11,6 +12,7 @@ import { AiZone } from "./AiZone"
 import { SPRING } from "./anim"
 import { EntryEditor } from "./EntryEditor"
 import { FadeSwap } from "./FadeSwap"
+import { extrasToFill } from "./macros"
 import { MacroChips } from "./MacroPills"
 import { aiZoneStateOf, useAiFill } from "./useAiFill"
 
@@ -146,18 +148,21 @@ function EntryRow({
 }) {
   const { t, n } = useI18n()
   const online = useOnline()
+  const extras = extrasToFill(useTrackedNutrients())
+  const known = knownFromEntry(entry, extras)
   const ai = useAiFill({
     uid,
+    extras,
     // The fill lands on the Entry itself: only the missing fields, with the
     // model's doubts persisting as flags on what it wrote (entryFillFrom).
     apply: (food, doubts) =>
-      onAiFill(entryFillFrom(knownFromEntry(entry), food, doubts)),
+      onAiFill(entryFillFrom(known, food, doubts, extras)),
   })
   const noKcal = entry.kcal === 0
 
   const startAi = () => {
     if (ai.thinking) return
-    ai.start(promptFrom(entry.label, knownFromEntry(entry)))
+    ai.start(promptFrom(entry.label, known))
   }
 
   return (
